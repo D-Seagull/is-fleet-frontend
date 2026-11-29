@@ -285,14 +285,15 @@
     "forgotPassword": {
       "titleAfter": "Patikrinkite savo pašto dėžutę",
       "titleBefore": "Pamiršote slaptažodį?",
-      "subtitleAfter": "Jei šiam el. paštui yra paskyra, atkūrimo nuoroda jau kelyje. Nuoroda galioja 1 valandą.",
+      "subtitleAfter": "Jei šiam el. paštui yra paskyra, atkūrimo nuoroda jau kelyje. Nuoroda galioja 30 minučių.",
       "subtitleBefore": "Įveskite el. paštą — atsiųsime slaptažodžio atkūrimo nuorodą.",
       "emailLabel": "El. paštas",
       "emailPlaceholder": "name@company.com",
       "submitButton": "Siųsti atkūrimo nuorodą",
       "submitLoading": "Siunčiama...",
       "backToSignIn": "Grįžti į prisijungimą",
-      "errorGeneric": "Kažkas nutiko. Bandykite dar kartą."
+      "errorGeneric": "Kažkas nutiko. Bandykite dar kartą.",
+      "signedOutNotice": "Jūsų saugumui atjungėme jus visuose įrenginiuose. Įveskite el. paštą ir atsiųsime nuorodą naujam slaptažodžiui."
     },
     "resetPassword": {
       "titleBefore": "Atkurti slaptažodį",
@@ -818,6 +819,17 @@
       "confirmDescription": "Šio veiksmo atšaukti negalima. Jūsų asmens duomenys — vardas, telefonas, el. paštas, nuotrauka — bus ištrinti, o prisijungti nebebus įmanoma. Reisai ir pokalbiai liks įmonės istorijoje nuasmeninti.",
       "confirmAction": "Ištrinti visam laikui",
       "error": "Nepavyko ištrinti paskyros"
+    },
+    "password": {
+      "title": "Slaptažodis",
+      "description": "Pakeitus slaptažodį liksite prisijungę čia, o visuose kituose įrenginiuose būsite atjungti.",
+      "current": "Dabartinis slaptažodis",
+      "new": "Naujas slaptažodis",
+      "confirm": "Pakartokite naują slaptažodį",
+      "submit": "Pakeisti slaptažodį",
+      "success": "Slaptažodis pakeistas. Kituose įrenginiuose atjungta.",
+      "errorGeneric": "Nepavyko pakeisti slaptažodžio. Bandykite dar kartą.",
+      "forgot": "Pamiršote slaptažodį?"
     }
   },
   "settings": {

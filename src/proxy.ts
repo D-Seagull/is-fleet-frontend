@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { AUTH_ROUTES, homeRouteFor, isOpenRoute } from "@/lib/routes";
+import {
+  AUTH_ROUTES,
+  homeRouteFor,
+  isOpenRoute,
+  isRecoveryRoute,
+} from "@/lib/routes";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -10,6 +15,11 @@ export function proxy(request: NextRequest) {
   // signed-in user reaches them from the app, so they must not bounce into the
   // dashboard either — which is why this is checked before both branches below.
   if (isOpenRoute(pathname)) {
+    return NextResponse.next();
+  }
+  // Password recovery works signed in too (the pages sign the visitor out
+  // themselves) — never bounce it into the app.
+  if (isRecoveryRoute(pathname)) {
     return NextResponse.next();
   }
   // Non-sensitive gate marker set by the auth store (the httpOnly refresh

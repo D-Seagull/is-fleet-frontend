@@ -285,14 +285,15 @@
     "forgotPassword": {
       "titleAfter": "Check your inbox",
       "titleBefore": "Forgot password?",
-      "subtitleAfter": "If an account exists for that email, a reset link is on its way. The link expires in 1 hour.",
+      "subtitleAfter": "If an account exists for that email, a reset link is on its way. The link expires in 30 minutes.",
       "subtitleBefore": "Enter your email and we'll send you a link to reset your password.",
       "emailLabel": "Email",
       "emailPlaceholder": "name@company.com",
       "submitButton": "Send reset link",
       "submitLoading": "Sending...",
       "backToSignIn": "Back to sign in",
-      "errorGeneric": "Something went wrong. Try again."
+      "errorGeneric": "Something went wrong. Try again.",
+      "signedOutNotice": "For your safety we signed you out on all devices. Enter your email and we will send a link for a new password."
     },
     "resetPassword": {
       "titleBefore": "Reset your password",
@@ -818,6 +819,17 @@
       "confirmDescription": "This cannot be undone. Your personal data — name, phone, email, photo — is erased and signing in becomes impossible forever. Trips and conversations stay in the company history, anonymised.",
       "confirmAction": "Delete permanently",
       "error": "Could not delete the account"
+    },
+    "password": {
+      "title": "Password",
+      "description": "After the change you stay signed in here; every other device is signed out.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Repeat the new password",
+      "submit": "Change password",
+      "success": "Password changed. Other devices were signed out.",
+      "errorGeneric": "Could not change the password. Try again.",
+      "forgot": "Forgot your password?"
     }
   },
   "settings": {

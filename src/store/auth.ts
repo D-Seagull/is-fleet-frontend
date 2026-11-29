@@ -30,6 +30,12 @@ interface AuthState {
   login: (user: AuthUser, token: string, remember: boolean) => void;
   logout: () => void;
   /**
+   * "Forgot password" while signed in: end every session of this account on
+   * every device (server, by this browser's refresh cookie), then clear this
+   * browser. Never throws — the local sign-out happens regardless.
+   */
+  logoutEverywhere: () => Promise<void>;
+  /**
    * Silently restore the access token from the httpOnly refresh cookie.
    * Resolves the new token, or null when the server rejected the session
    * (it is then cleared). Throws SessionUnreachableError when the server
@@ -135,6 +141,19 @@ export const useAuthStore = create<AuthState>()(
         set({ user: null, token: null, isLoading: false });
       },
 
+      logoutEverywhere: async () => {
+        disconnectSocket();
+        try {
+          await api.post("/auth/logout-all");
+        } catch {
+          // Cookie already dead / offline — the reset itself revokes every
+          // session when it completes, so don't hold the user up.
+        }
+        localStorage.removeItem(REMEMBER_KEY);
+        clearAuthedCookie();
+        set({ user: null, token: null, isLoading: false });
+      },
+
       refresh: () => {
         refreshInFlight ??= get()
           .refreshNow()
@@ -197,6 +216,9 @@ export const useAuthStore = create<AuthState>()(
           const res = await api.get("/auth/me", {
             headers: { Authorization: `Bearer ${token}` },
           });
+          // Signed out while this was in flight (e.g. "forgot password"
+          // ends the session) — a late answer must not bring it back.
+          if (get().token !== token) return;
           set({ user: res.data, token, isLoading: false });
           syncRoleCookie(res.data?.role);
         } catch (err) {

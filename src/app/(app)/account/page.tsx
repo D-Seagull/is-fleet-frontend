@@ -37,6 +37,7 @@ import {
 } from "@/hooks/use-avatar";
 import { AvatarSection } from "@/components/avatar-section";
 import { UiLocalePicker } from "@/components/ui-locale-picker";
+import { ChangePasswordCard } from "@/components/change-password-card";
 import { BackButton } from "@/components/back-button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useDeleteAccount } from "@/hooks/use-delete-account";
@@ -335,6 +336,8 @@ export default function AccountSettingsPage() {
           <UiLocalePicker />
         </CardContent>
       </Card>
+
+      <ChangePasswordCard />
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-4 text-xs text-muted-foreground">

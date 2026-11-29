@@ -285,14 +285,15 @@
     "forgotPassword": {
       "titleAfter": "Sprawdź skrzynkę",
       "titleBefore": "Nie pamiętasz hasła?",
-      "subtitleAfter": "Jeśli istnieje konto dla tego adresu email, link do resetu hasła jest już w drodze. Link wygasa za 1 godzinę.",
+      "subtitleAfter": "Jeśli istnieje konto dla tego adresu email, link do resetu hasła jest już w drodze. Link wygasa za 30 minut.",
       "subtitleBefore": "Wprowadź email — wyślemy link do resetu hasła.",
       "emailLabel": "Email",
       "emailPlaceholder": "name@company.com",
       "submitButton": "Wyślij link resetujący",
       "submitLoading": "Wysyłanie...",
       "backToSignIn": "Wróć do logowania",
-      "errorGeneric": "Coś poszło nie tak. Spróbuj ponownie."
+      "errorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
+      "signedOutNotice": "Dla bezpieczeństwa wylogowaliśmy Cię na wszystkich urządzeniach. Podaj e-mail, a wyślemy link do nowego hasła."
     },
     "resetPassword": {
       "titleBefore": "Zresetuj hasło",
@@ -818,6 +819,17 @@
       "confirmDescription": "Tej operacji nie można cofnąć. Twoje dane osobowe — imię, telefon, e-mail, zdjęcie — zostaną usunięte, a logowanie stanie się trwale niemożliwe. Trasy i rozmowy pozostaną w historii firmy w formie zanonimizowanej.",
       "confirmAction": "Usuń trwale",
       "error": "Nie udało się usunąć konta"
+    },
+    "password": {
+      "title": "Hasło",
+      "description": "Po zmianie zostaniesz zalogowany tutaj, a na wszystkich innych urządzeniach zostaniesz wylogowany.",
+      "current": "Obecne hasło",
+      "new": "Nowe hasło",
+      "confirm": "Powtórz nowe hasło",
+      "submit": "Zmień hasło",
+      "success": "Hasło zmienione. Na innych urządzeniach wylogowano.",
+      "errorGeneric": "Nie udało się zmienić hasła. Spróbuj ponownie.",
+      "forgot": "Nie pamiętasz hasła?"
     }
   },
   "settings": {

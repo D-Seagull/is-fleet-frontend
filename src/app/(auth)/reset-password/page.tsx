@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 
 function ResetPasswordForm() {
@@ -33,6 +34,16 @@ function ResetPasswordForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+
+  // Opened from the e-mail while signed in: end THIS browser's session first
+  // (the reset signs out every other device when it completes), so the person
+  // lands on the form and signs in again with the new password.
+  useEffect(() => {
+    const signedIn =
+      !!useAuthStore.getState().token ||
+      /(?:^|;\s*)fleet_authed=1/.test(document.cookie);
+    if (signedIn) useAuthStore.getState().logout();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
