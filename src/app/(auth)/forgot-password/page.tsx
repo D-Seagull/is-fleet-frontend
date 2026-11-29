@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Loader2, MailCheck } from "lucide-react";
@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
 
 export default function ForgotPasswordPage() {
   const t = useTranslations("auth.forgotPassword");
@@ -23,6 +24,23 @@ export default function ForgotPasswordPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
+
+  // Signed in and pressed "Forgot password": the first thing that happens is
+  // a sign-out on EVERY device (this browser's own session proves it is the
+  // account owner). A bare email request from a signed-out visitor never
+  // ends anyone's sessions — the reset itself does, once the e-mailed link is
+  // used.
+  useEffect(() => {
+    const signedIn =
+      !!useAuthStore.getState().token ||
+      /(?:^|;\s*)fleet_authed=1/.test(document.cookie);
+    if (!signedIn) return;
+    void useAuthStore
+      .getState()
+      .logoutEverywhere()
+      .then(() => setSignedOut(true));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +78,11 @@ export default function ForgotPasswordPage() {
             {submitted ? t("titleAfter") : t("titleBefore")}
           </CardTitle>
           <CardDescription>
-            {submitted ? t("subtitleAfter") : t("subtitleBefore")}
+            {submitted
+              ? t("subtitleAfter")
+              : signedOut
+                ? t("signedOutNotice")
+                : t("subtitleBefore")}
           </CardDescription>
         </CardHeader>
         <CardContent>

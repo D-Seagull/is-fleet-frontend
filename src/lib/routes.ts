@@ -17,6 +17,21 @@ export const AUTH_ROUTES = [
 ];
 
 /**
+ * Password recovery. Part of AUTH_ROUTES (no session needed), but unlike
+ * /login and /register a signed-in visitor is NOT bounced into the app: a
+ * person who clicks "Forgot password" or opens the reset e-mail while signed
+ * in must be able to finish the reset. The pages end the session themselves
+ * (forgot: sign out everywhere; reset: sign out this browser).
+ */
+export const RECOVERY_ROUTES = ["/forgot-password", "/reset-password"];
+
+export function isRecoveryRoute(pathname: string): boolean {
+  return RECOVERY_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+}
+
+/**
  * Legal and store-compliance pages. Reachable by *everyone*, always — signed
  * in or not. Google Play and the App Store require the privacy policy and the
  * account-deletion instructions to be readable by a reviewer who never signs

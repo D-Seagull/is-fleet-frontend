@@ -285,14 +285,15 @@
     "forgotPassword": {
       "titleAfter": "Prüfen Sie Ihren Posteingang",
       "titleBefore": "Passwort vergessen?",
-      "subtitleAfter": "Wenn für diese E-Mail ein Konto besteht, ist ein Link zum Zurücksetzen unterwegs. Der Link läuft in 1 Stunde ab.",
+      "subtitleAfter": "Wenn für diese E-Mail ein Konto besteht, ist ein Link zum Zurücksetzen unterwegs. Der Link läuft in 30 Minuten ab.",
       "subtitleBefore": "Geben Sie Ihre E-Mail ein — wir senden Ihnen einen Link zum Zurücksetzen des Passworts.",
       "emailLabel": "E-Mail",
       "emailPlaceholder": "name@company.com",
       "submitButton": "Reset-Link senden",
       "submitLoading": "Wird gesendet...",
       "backToSignIn": "Zurück zur Anmeldung",
-      "errorGeneric": "Etwas ist schiefgelaufen. Bitte erneut versuchen."
+      "errorGeneric": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
+      "signedOutNotice": "Zu Ihrer Sicherheit haben wir Sie auf allen Geräten abgemeldet. Geben Sie Ihre E-Mail ein, wir senden einen Link für ein neues Passwort."
     },
     "resetPassword": {
       "titleBefore": "Passwort zurücksetzen",
@@ -818,6 +819,17 @@
       "confirmDescription": "Dies kann nicht rückgängig gemacht werden. Ihre persönlichen Daten — Name, Telefon, E-Mail, Foto — werden gelöscht und eine Anmeldung ist dauerhaft nicht mehr möglich. Fahrten und Unterhaltungen bleiben anonymisiert in der Firmenhistorie.",
       "confirmAction": "Endgültig löschen",
       "error": "Konto konnte nicht gelöscht werden"
+    },
+    "password": {
+      "title": "Passwort",
+      "description": "Nach der Änderung bleiben Sie hier angemeldet; alle anderen Geräte werden abgemeldet.",
+      "current": "Aktuelles Passwort",
+      "new": "Neues Passwort",
+      "confirm": "Neues Passwort wiederholen",
+      "submit": "Passwort ändern",
+      "success": "Passwort geändert. Andere Geräte wurden abgemeldet.",
+      "errorGeneric": "Passwort konnte nicht geändert werden. Bitte erneut versuchen.",
+      "forgot": "Passwort vergessen?"
     }
   },
   "settings": {
