@@ -12,6 +12,7 @@ import { AuthProvider } from "./auth-provider";
 import { ConfirmProvider } from "./confirm-dialog";
 import { DocViewerModal } from "./doc-viewer-modal";
 import { MessageOutboxRunner } from "./message-outbox-runner";
+import { AppSettingsEffects } from "./app-settings-effects";
 import { Toaster } from "./ui/sonner";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -38,6 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ConfirmProvider>{children}</ConfirmProvider>
       </AuthProvider>
       <MessageOutboxRunner />
+      <AppSettingsEffects />
       <DocViewerModal />
       <Toaster position="top-center" richColors />
     </QueryClientProvider>

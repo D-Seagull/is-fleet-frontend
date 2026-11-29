@@ -1093,6 +1093,18 @@
       "margin": "Marża",
       "monthTotals": "AI w tym miesiącu",
       "footnote": "Kwoty w dolarach USA. Koszt wg cennika Anthropic w chwili zapytania; do zapłaty = trasy z AI × cena za trasę z AI."
+    },
+    "appSettings": {
+      "title": "Ustawienia aplikacji",
+      "subtitle": "Obowiązują wszystkie firmy i wszystkich użytkowników.",
+      "saved": "Zapisano",
+      "saveFailed": "Nie udało się zapisać",
+      "logo": {
+        "title": "Logo",
+        "hint": "Logo widoczne dla wszystkich: w menu, na stronie logowania i na karcie przeglądarki.",
+        "standard": "Standardowe",
+        "christmas": "Świąteczne"
+      }
     }
   },
   "avatarCropper": {

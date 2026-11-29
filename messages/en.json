@@ -1093,6 +1093,18 @@
       "margin": "Margin",
       "monthTotals": "AI this month",
       "footnote": "Amounts in US dollars. Cost is Anthropic's list price at the time of the request; client owes = trips from AI × price per AI trip."
+    },
+    "appSettings": {
+      "title": "App settings",
+      "subtitle": "Apply to every company and every user.",
+      "saved": "Saved",
+      "saveFailed": "Couldn't save",
+      "logo": {
+        "title": "Logo",
+        "hint": "The logo everyone sees: in the menu, on the sign-in page and in the browser tab.",
+        "standard": "Standard",
+        "christmas": "Christmas"
+      }
     }
   },
   "avatarCropper": {

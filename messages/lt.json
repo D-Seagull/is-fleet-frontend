@@ -1093,6 +1093,18 @@
       "margin": "Marža",
       "monthTotals": "DI šį mėnesį",
       "footnote": "Sumos JAV doleriais. Savikaina pagal Anthropic kainas užklausos metu; klientas moka = reisai su DI × kaina už DI reisą."
+    },
+    "appSettings": {
+      "title": "Programos nustatymai",
+      "subtitle": "Taikomi visoms įmonėms ir visiems naudotojams.",
+      "saved": "Išsaugota",
+      "saveFailed": "Nepavyko išsaugoti",
+      "logo": {
+        "title": "Logotipas",
+        "hint": "Logotipas, kurį mato visi: meniu, prisijungimo puslapyje ir naršyklės skirtuke.",
+        "standard": "Standartinis",
+        "christmas": "Kalėdinis"
+      }
     }
   },
   "avatarCropper": {

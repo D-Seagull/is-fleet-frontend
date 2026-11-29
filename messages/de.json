@@ -1093,6 +1093,18 @@
       "margin": "Marge",
       "monthTotals": "KI diesen Monat",
       "footnote": "Beträge in US-Dollar. Kosten laut Anthropic-Preisliste zum Zeitpunkt der Anfrage; Kunde zahlt = Fahrten mit KI × Preis pro KI-Fahrt."
+    },
+    "appSettings": {
+      "title": "App-Einstellungen",
+      "subtitle": "Gelten für alle Firmen und alle Nutzer.",
+      "saved": "Gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "logo": {
+        "title": "Logo",
+        "hint": "Das Logo, das alle sehen: im Menü, auf der Anmeldeseite und im Browser-Tab.",
+        "standard": "Standard",
+        "christmas": "Weihnachten"
+      }
     }
   },
   "avatarCropper": {
