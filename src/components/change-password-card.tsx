@@ -25,12 +25,22 @@ import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 export function ChangePasswordCard() {
   const t = useTranslations("account.password");
   const tValid = useTranslations("common.validation");
+  const tCommon = useTranslations("common.actions");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const close = () => {
+    setOpen(false);
+    setCurrent("");
+    setNext("");
+    setConfirm("");
+    setError("");
+  };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,10 +61,8 @@ export function ChangePasswordCard() {
         currentPassword: current,
         newPassword: next,
       });
+      close();
       setDone(true);
-      setCurrent("");
-      setNext("");
-      setConfirm("");
     } catch (err) {
       let msg: string | undefined;
       if (isAxiosError(err)) {
@@ -79,45 +87,62 @@ export function ChangePasswordCard() {
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={onSubmit} className="grid gap-4 max-w-md">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="currentPassword">{t("current")}</Label>
-            <Input
-              id="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              value={current}
-              onChange={(e) => setCurrent(e.target.value)}
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="newPassword">{t("new")}</Label>
-            <Input
-              id="newPassword"
-              type="password"
-              autoComplete="new-password"
-              value={next}
-              onChange={(e) => setNext(e.target.value)}
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="confirmPassword">{t("confirm")}</Label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              required
-            />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {done && <p className="text-sm text-emerald-600">{t("success")}</p>}
+        {open ? (
+          <form onSubmit={onSubmit} className="grid gap-4 max-w-md">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="currentPassword">{t("current")}</Label>
+              <Input
+                id="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(e) => setCurrent(e.target.value)}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="newPassword">{t("new")}</Label>
+              <Input
+                id="newPassword"
+                type="password"
+                autoComplete="new-password"
+                value={next}
+                onChange={(e) => setNext(e.target.value)}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="confirmPassword">{t("confirm")}</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                required
+              />
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <div className="flex flex-wrap items-center gap-4">
+              <Button type="submit" disabled={busy || !current || !next}>
+                {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t("submit")}
+              </Button>
+              <Button type="button" variant="ghost" onClick={close}>
+                {tCommon("cancel")}
+              </Button>
+              <Link
+                href="/forgot-password"
+                className="text-sm text-muted-foreground hover:text-foreground hover:underline"
+              >
+                {t("forgot")}
+              </Link>
+            </div>
+          </form>
+        ) : (
           <div className="flex flex-wrap items-center gap-4">
-            <Button type="submit" disabled={busy || !current || !next}>
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {done && <p className="text-sm text-emerald-600">{t("success")}</p>}
+            <Button type="button" onClick={() => { setDone(false); setOpen(true); }}>
               {t("submit")}
             </Button>
             <Link
@@ -127,7 +152,7 @@ export function ChangePasswordCard() {
               {t("forgot")}
             </Link>
           </div>
-        </form>
+        )}
       </CardContent>
     </Card>
   );
