@@ -3,7 +3,14 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Building2, Bug, Headset, KeyRound, Loader2 } from "lucide-react";
+import {
+  Building2,
+  Bug,
+  Headset,
+  KeyRound,
+  Loader2,
+  SlidersHorizontal,
+} from "lucide-react";
 import {
   SidebarProvider,
   SidebarInset,
@@ -71,6 +78,11 @@ export default function AdminLayout({
       title: t("loginIssues.title"),
       href: "/admin/login-issues",
       icon: KeyRound,
+    },
+    {
+      title: t("appSettings.title"),
+      href: "/admin/app-settings",
+      icon: SlidersHorizontal,
     },
   ];
 

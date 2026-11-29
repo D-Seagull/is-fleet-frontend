@@ -1,10 +1,20 @@
+"use client";
+
 import { cn } from "@/lib/utils";
+import { useLogoTheme, type LogoTheme } from "@/hooks/use-app-settings";
+
+/** [for light surfaces, for dark surfaces] per logo theme. */
+const LOGOS: Record<LogoTheme, { dark: string; light: string }> = {
+  standard: { dark: "/logo-dark.svg", light: "/logo-light.svg" },
+  christmas: { dark: "/NY/logo-ny.webp", light: "/NY/logo-ny-on-dark.webp" },
+};
 
 /**
  * IS Fleet wordmark. Renders the dark-text lockup in light theme and the
- * white one in dark. SVG, so it stays crisp at any height and weighs a few
- * kilobytes; plain <img> because next/image's optimizer choked on the old
- * PNGs and buys nothing for vector. Pass a height utility (e.g. `h-12`).
+ * white one in dark. Which set (standard / christmas) is a platform setting
+ * the ADMIN flips in "App settings" (GET /app-settings). Plain <img> — the
+ * files are vector or pre-sized, next/image buys nothing. Pass a height
+ * utility (e.g. `h-12`).
  */
 export function BrandLogo({
   className,
@@ -14,13 +24,19 @@ export function BrandLogo({
   /** Always the white lockup — for dark surfaces like the nav rail. */
   onDark?: boolean;
 }) {
+  const theme = useLogoTheme();
+  const set = LOGOS[theme ?? "standard"];
+  // Until the setting is known keep the space but show nothing, so a
+  // seasonal logo doesn't flash the standard one first.
+  const hidden = theme === null && "invisible";
+
   if (onDark) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src="/logo-light.svg"
+        src={set.light}
         alt="IS Fleet"
-        className={cn("block w-auto max-w-none object-contain", className)}
+        className={cn("block w-auto max-w-none object-contain", hidden, className)}
       />
     );
   }
@@ -28,15 +44,15 @@ export function BrandLogo({
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/logo-dark.svg"
+        src={set.dark}
         alt="IS Fleet"
-        className={cn("block w-auto object-contain dark:hidden", className)}
+        className={cn("block w-auto object-contain dark:hidden", hidden, className)}
       />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/logo-light.svg"
+        src={set.light}
         alt="IS Fleet"
-        className={cn("hidden w-auto object-contain dark:block", className)}
+        className={cn("hidden w-auto object-contain dark:block", hidden, className)}
       />
     </>
   );
