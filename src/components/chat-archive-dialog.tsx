@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LinkifiedText } from "@/components/linkified-text";
 import {
   type ChatArchiveSession,
   useArchivedSessionMessages,
@@ -169,7 +170,7 @@ function ArchivedMessages({
               <div
                 className={`rounded-2xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground" : "bg-muted"}`}
               >
-                {m.content}
+                <LinkifiedText text={m.content} onPrimary={mine} />
               </div>
               <div className="text-[10px] text-muted-foreground mt-0.5">
                 {fullName(m.sender) || "—"} · {fmtDate(m.createdAt, locale)}

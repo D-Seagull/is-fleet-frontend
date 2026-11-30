@@ -19,6 +19,7 @@ import { isPending, stableKey, uploadProgress } from "@/lib/outbox";
 import type { TripMessage } from "@/hooks/use-trips";
 import type { TripDocumentFull } from "@/hooks/use-documents";
 import type { ReplyTarget } from "./chat-composer";
+import { LinkifiedText } from "@/components/linkified-text";
 
 export type TimelineItem =
   | { kind: "msg"; data: TripMessage }
@@ -196,7 +197,7 @@ function MessageBubble({
             )}
             {isDeleted
               ? t("messageDeleted")
-              : msg.content}
+              : <LinkifiedText text={msg.content} onPrimary={isMine} />}
           </div>
         </MessageActionsContext>
         <span className="text-[10px] text-muted-foreground/60 px-1 flex items-center gap-1">
@@ -416,7 +417,7 @@ function FileBubble({
                 </div>
                 {doc.caption && (
                   <p className="text-sm whitespace-pre-wrap break-words px-3 py-2">
-                    {doc.caption}
+                    <LinkifiedText text={doc.caption} onPrimary={isMine} />
                   </p>
                 )}
               </div>
@@ -437,7 +438,7 @@ function FileBubble({
                 />
                 {doc.caption && (
                   <p className="text-sm whitespace-pre-wrap break-words px-3 pb-2">
-                    {doc.caption}
+                    <LinkifiedText text={doc.caption} onPrimary={isMine} />
                   </p>
                 )}
               </div>
@@ -453,7 +454,7 @@ function FileBubble({
                 <FileRow doc={doc} isMine={isMine} />
                 {doc.caption && (
                   <p className="text-sm whitespace-pre-wrap break-words px-3 pb-2">
-                    {doc.caption}
+                    <LinkifiedText text={doc.caption} onPrimary={isMine} />
                   </p>
                 )}
               </div>
@@ -615,7 +616,7 @@ function AlbumBubble({
                 ))}
                 {caption && (
                   <p className="text-sm whitespace-pre-wrap break-words px-3 py-2">
-                    {caption}
+                    <LinkifiedText text={caption} onPrimary={isMine} />
                   </p>
                 )}
               </div>

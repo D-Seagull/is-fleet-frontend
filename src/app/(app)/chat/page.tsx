@@ -152,6 +152,7 @@ import { VoiceRecorder } from "@/components/voice-controls";
 import { VoiceMessagePlayer } from "@/components/voice-message-player";
 import { MessageActionsContext } from "@/components/message-actions-menu";
 import { MessageQuote } from "@/components/message-quote";
+import { LinkifiedText } from "@/components/linkified-text";
 import {
   useReactionsSocketSync,
   type MessageReactionRow,
@@ -2138,7 +2139,7 @@ function ChatPageContent() {
                                 >
                                   {msg.deletedAt
                                     ? tChat("messageDeleted")
-                                    : msg.content}
+                                    : <LinkifiedText text={msg.content} onPrimary={isOwn} />}
                                 </p>
                               </div>
                             </MessageActionsContext>
@@ -2454,7 +2455,7 @@ function ChatPageContent() {
                                     ))}
                                   {doc.caption && (
                                     <p className="text-sm whitespace-pre-wrap break-words px-3 py-2">
-                                      {doc.caption}
+                                      <LinkifiedText text={doc.caption} onPrimary={isOwn} />
                                     </p>
                                   )}
                                 </div>
@@ -2479,7 +2480,7 @@ function ChatPageContent() {
                                   <UploadProgress progress={uploadProgress(doc)} />
                                   {doc.caption && (
                                     <p className="text-sm whitespace-pre-wrap break-words px-3 py-2">
-                                      {doc.caption}
+                                      <LinkifiedText text={doc.caption} onPrimary={isOwn} />
                                     </p>
                                   )}
                                 </div>
@@ -2506,7 +2507,7 @@ function ChatPageContent() {
                                   />
                                   {doc.caption && (
                                     <p className="text-sm whitespace-pre-wrap break-words px-3 pb-2">
-                                      {doc.caption}
+                                      <LinkifiedText text={doc.caption} onPrimary={isOwn} />
                                     </p>
                                   )}
                                 </div>
@@ -2563,7 +2564,7 @@ function ChatPageContent() {
                                   </div>
                                   {doc.caption && (
                                     <p className="text-sm whitespace-pre-wrap break-words px-3 pb-2">
-                                      {doc.caption}
+                                      <LinkifiedText text={doc.caption} onPrimary={isOwn} />
                                     </p>
                                   )}
                                 </div>
