@@ -377,7 +377,9 @@
       "noDocuments": "Brak dokumentów.",
       "dmSubtitle": "Załączniki wiadomości prywatnej",
       "groupSubtitle": "Załączniki grupy",
-      "deleteConfirm": "Usunąć ten załącznik?"
+      "deleteConfirm": "Usunąć ten załącznik?",
+      "tabAudio": "Audio ({count})",
+      "noAudio": "Brak wiadomości głosowych."
     },
     "archive": {
       "title": "Archiwum czatu",
@@ -759,7 +761,9 @@
       "tabPhotos": "Zdjęcia ({count})",
       "tabDocuments": "Dokumenty ({count})",
       "noPhotos": "Brak zdjęć.",
-      "noDocuments": "Brak dokumentów."
+      "noDocuments": "Brak dokumentów.",
+      "tabAudio": "Audio ({count})",
+      "noAudio": "Brak wiadomości głosowych."
     },
     "deactivate": "Dezaktywuj",
     "finance": {

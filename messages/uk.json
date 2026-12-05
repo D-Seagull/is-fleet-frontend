@@ -377,7 +377,9 @@
       "noDocuments": "Немає документів.",
       "dmSubtitle": "Вкладення особистого чату",
       "groupSubtitle": "Вкладення групи",
-      "deleteConfirm": "Видалити це вкладення?"
+      "deleteConfirm": "Видалити це вкладення?",
+      "tabAudio": "Аудіо ({count})",
+      "noAudio": "Голосових немає."
     },
     "archive": {
       "title": "Архів чату",
@@ -759,7 +761,9 @@
       "tabPhotos": "Фото ({count})",
       "tabDocuments": "Документи ({count})",
       "noPhotos": "Немає фото.",
-      "noDocuments": "Немає документів."
+      "noDocuments": "Немає документів.",
+      "tabAudio": "Аудіо ({count})",
+      "noAudio": "Голосових немає."
     },
     "deactivate": "Деактивувати",
     "finance": {
