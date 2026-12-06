@@ -8,6 +8,7 @@ import {
   FolderOpen,
   FileText,
   Eye,
+  Mic,
   Trash2,
   Search,
   X,
@@ -24,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { openDoc, downloadDoc } from "@/lib/doc-helpers";
+import { VoiceMessagePlayer } from "@/components/voice-message-player";
 import {
   useDocumentsByTruck,
   useUploadDocuments,
@@ -308,6 +310,8 @@ export function DocumentsTab({ truckId }: { truckId: string }) {
             <TableBody>
               {filtered.map((doc) => {
                 const isPhoto = doc.fileType === "PHOTO";
+                // Voice message: plays right in the table, no viewer.
+                const isAudio = doc.fileType === "AUDIO";
                 return (
                   <TableRow key={doc.id} className="text-xs">
                     <TableCell className="px-2 py-1.5 w-12">
@@ -321,18 +325,34 @@ export function DocumentsTab({ truckId }: { truckId: string }) {
                         />
                       ) : (
                         <div className="h-9 w-9 flex items-center justify-center rounded bg-muted">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
+                          {isAudio ? (
+                            <Mic className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <FileText className="h-4 w-4 text-muted-foreground" />
+                          )}
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="px-2 py-1.5 max-w-[120px]">
-                      <button
-                        onClick={() => openRow(doc)}
-                        className="truncate block w-full text-left hover:underline font-medium"
-                        title={doc.fileName}
-                      >
-                        {doc.fileName}
-                      </button>
+                    <TableCell
+                      className={isAudio ? "px-0 py-0" : "px-2 py-1.5 max-w-[120px]"}
+                    >
+                      {isAudio ? (
+                        <VoiceMessagePlayer
+                          src={doc.signedUrl}
+                          durationMs={doc.durationMs}
+                          waveform={doc.waveform}
+                          isMine={false}
+                          className="w-[220px]"
+                        />
+                      ) : (
+                        <button
+                          onClick={() => openRow(doc)}
+                          className="truncate block w-full text-left hover:underline font-medium"
+                          title={doc.fileName}
+                        >
+                          {doc.fileName}
+                        </button>
+                      )}
                     </TableCell>
                     <TableCell className="px-2 py-1.5 text-muted-foreground hidden sm:table-cell whitespace-nowrap">
                       {new Date(doc.createdAt).toLocaleDateString(locale)}
@@ -345,13 +365,15 @@ export function DocumentsTab({ truckId }: { truckId: string }) {
                     </TableCell>
                     <TableCell className="px-2 py-1.5">
                       <div className="flex items-center gap-0.5 justify-end">
-                        <button
-                          onClick={() => openRow(doc)}
-                          title={tActions("view")}
-                          className="p-1 rounded hover:bg-muted"
-                        >
-                          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                        </button>
+                        {!isAudio && (
+                          <button
+                            onClick={() => openRow(doc)}
+                            title={tActions("view")}
+                            className="p-1 rounded hover:bg-muted"
+                          >
+                            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                          </button>
+                        )}
                         <button
                           onClick={() => downloadDoc(doc.id)}
                           title={tActions("download")}

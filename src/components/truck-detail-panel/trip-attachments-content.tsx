@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PhotoGallery } from "@/components/photo-gallery";
+import { VoiceMessagePlayer } from "@/components/voice-message-player";
 import { openDoc, downloadDoc } from "@/lib/doc-helpers";
 import {
   useDocumentsByTrip,
@@ -57,6 +58,8 @@ export function TripAttachmentsContent({
   const live = docs.filter((d) => !d.deletedAt && d.signedUrl);
   const photos = live.filter((d) => d.fileType === "PHOTO");
   const documents = live.filter((d) => d.fileType === "DOCUMENT");
+  // Voice messages of the trip chat — they play right in the list.
+  const audios = live.filter((d) => d.fileType === "AUDIO");
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -89,6 +92,40 @@ export function TripAttachmentsContent({
 
   const renderRow = (doc: TripDocumentFull) => {
     const isPhoto = doc.fileType === "PHOTO";
+    if (doc.fileType === "AUDIO") {
+      return (
+        <div
+          key={doc.id}
+          className="flex items-center gap-1 rounded border bg-card"
+        >
+          <VoiceMessagePlayer
+            src={doc.signedUrl}
+            durationMs={doc.durationMs}
+            waveform={doc.waveform}
+            isMine={false}
+            className="flex-1 min-w-0 w-auto"
+          />
+          <div className="flex items-center gap-0.5 shrink-0 pr-1">
+            <button
+              onClick={() => downloadDoc(doc.id)}
+              title={tActions("download")}
+              className="p-1 rounded hover:bg-muted"
+            >
+              <Download className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+            {canDelete && (
+              <button
+                onClick={() => deleteDoc.mutate(doc.id)}
+                title={tActions("delete")}
+                className="p-1 rounded hover:bg-muted"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         key={doc.id}
@@ -181,7 +218,7 @@ export function TripAttachmentsContent({
         </p>
       ) : (
         <Tabs defaultValue="ALL">
-          <TabsList className="grid grid-cols-3 mb-2">
+          <TabsList className="grid grid-cols-4 mb-2">
             <TabsTrigger value="ALL" className="text-xs">
               {t("tabAll", { count: live.length })}
             </TabsTrigger>
@@ -190,6 +227,9 @@ export function TripAttachmentsContent({
             </TabsTrigger>
             <TabsTrigger value="DOCUMENT" className="text-xs">
               {t("tabDocuments", { count: documents.length })}
+            </TabsTrigger>
+            <TabsTrigger value="AUDIO" className="text-xs">
+              {t("tabAudio", { count: audios.length })}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="ALL" className="flex flex-col gap-1.5 mt-0">
@@ -211,6 +251,15 @@ export function TripAttachmentsContent({
               </p>
             ) : (
               documents.map(renderRow)
+            )}
+          </TabsContent>
+          <TabsContent value="AUDIO" className="flex flex-col gap-1.5 mt-0">
+            {audios.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-6">
+                {t("noAudio")}
+              </p>
+            ) : (
+              audios.map(renderRow)
             )}
           </TabsContent>
         </Tabs>

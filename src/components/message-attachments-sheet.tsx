@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { downloadChatDoc, openUrlInViewer } from "@/lib/doc-helpers";
+import { VoiceMessagePlayer } from "@/components/voice-message-player";
 import { useAuthStore } from "@/store/auth";
 import {
   useConversationDocuments,
@@ -90,6 +91,8 @@ export function MessageAttachmentsSheet({
   const live = docs.filter((d) => !d.deletedAt && d.signedUrl);
   const photos = live.filter((d) => d.fileType === "PHOTO");
   const documents = live.filter((d) => d.fileType === "DOCUMENT");
+  // Voice messages of the chat — they play right in the list.
+  const audios = live.filter((d) => d.fileType === "AUDIO");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -137,6 +140,40 @@ export function MessageAttachmentsSheet({
   const renderRow = (doc: AnyDoc) => {
     const isPhoto = doc.fileType === "PHOTO";
     const canDelete = doc.uploadedBy === user?.id;
+    if (doc.fileType === "AUDIO") {
+      return (
+        <div
+          key={doc.id}
+          className="flex items-center gap-1 rounded border bg-card"
+        >
+          <VoiceMessagePlayer
+            src={doc.signedUrl}
+            durationMs={doc.durationMs}
+            waveform={doc.waveform}
+            isMine={false}
+            className="flex-1 min-w-0 w-auto"
+          />
+          <div className="flex items-center gap-0.5 shrink-0 pr-1">
+            <button
+              onClick={() => downloadChatDoc(source, doc.id)}
+              title={tActions("download")}
+              className="p-1 rounded hover:bg-muted"
+            >
+              <Download className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+            {canDelete && (
+              <button
+                onClick={() => handleDelete(doc.id)}
+                title={tActions("delete")}
+                className="p-1 rounded hover:bg-muted"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         key={doc.id}
@@ -234,7 +271,7 @@ export function MessageAttachmentsSheet({
               </p>
             ) : (
               <Tabs defaultValue="ALL">
-                <TabsList className="grid grid-cols-3 mb-2">
+                <TabsList className="grid grid-cols-4 mb-2">
                   <TabsTrigger value="ALL" className="text-xs">
                     {t("tabAll", { count: live.length })}
                   </TabsTrigger>
@@ -243,6 +280,9 @@ export function MessageAttachmentsSheet({
                   </TabsTrigger>
                   <TabsTrigger value="DOCUMENT" className="text-xs">
                     {t("tabDocuments", { count: documents.length })}
+                  </TabsTrigger>
+                  <TabsTrigger value="AUDIO" className="text-xs">
+                    {t("tabAudio", { count: audios.length })}
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="ALL" className="flex flex-col gap-1.5 mt-0">
@@ -270,6 +310,18 @@ export function MessageAttachmentsSheet({
                     </p>
                   ) : (
                     documents.map(renderRow)
+                  )}
+                </TabsContent>
+                <TabsContent
+                  value="AUDIO"
+                  className="flex flex-col gap-1.5 mt-0"
+                >
+                  {audios.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-6">
+                      {t("noAudio")}
+                    </p>
+                  ) : (
+                    audios.map(renderRow)
                   )}
                 </TabsContent>
               </Tabs>

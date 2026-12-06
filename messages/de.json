@@ -377,7 +377,9 @@
       "noDocuments": "Keine Dokumente.",
       "dmSubtitle": "Anhänge der Direktnachricht",
       "groupSubtitle": "Gruppenanhänge",
-      "deleteConfirm": "Diesen Anhang löschen?"
+      "deleteConfirm": "Diesen Anhang löschen?",
+      "tabAudio": "Audio ({count})",
+      "noAudio": "Keine Sprachnachrichten."
     },
     "archive": {
       "title": "Chat-Archiv",
@@ -759,7 +761,9 @@
       "tabPhotos": "Fotos ({count})",
       "tabDocuments": "Dokumente ({count})",
       "noPhotos": "Keine Fotos.",
-      "noDocuments": "Keine Dokumente."
+      "noDocuments": "Keine Dokumente.",
+      "tabAudio": "Audio ({count})",
+      "noAudio": "Keine Sprachnachrichten."
     },
     "deactivate": "Deaktivieren",
     "finance": {

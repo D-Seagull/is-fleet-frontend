@@ -377,7 +377,9 @@
       "noDocuments": "Нет документов.",
       "dmSubtitle": "Вложения личного чата",
       "groupSubtitle": "Вложения группы",
-      "deleteConfirm": "Удалить это вложение?"
+      "deleteConfirm": "Удалить это вложение?",
+      "tabAudio": "Аудио ({count})",
+      "noAudio": "Голосовых нет."
     },
     "archive": {
       "title": "Архив чата",
@@ -759,7 +761,9 @@
       "tabPhotos": "Фото ({count})",
       "tabDocuments": "Документы ({count})",
       "noPhotos": "Нет фото.",
-      "noDocuments": "Нет документов."
+      "noDocuments": "Нет документов.",
+      "tabAudio": "Аудио ({count})",
+      "noAudio": "Голосовых нет."
     },
     "deactivate": "Деактивировать",
     "finance": {

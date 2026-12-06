@@ -377,7 +377,9 @@
       "noDocuments": "No documents.",
       "dmSubtitle": "Direct message attachments",
       "groupSubtitle": "Group attachments",
-      "deleteConfirm": "Delete this attachment?"
+      "deleteConfirm": "Delete this attachment?",
+      "tabAudio": "Audio ({count})",
+      "noAudio": "No voice messages."
     },
     "archive": {
       "title": "Chat archive",
@@ -759,7 +761,9 @@
       "tabPhotos": "Photos ({count})",
       "tabDocuments": "Documents ({count})",
       "noPhotos": "No photos.",
-      "noDocuments": "No documents."
+      "noDocuments": "No documents.",
+      "tabAudio": "Audio ({count})",
+      "noAudio": "No voice messages."
     },
     "deactivate": "Deactivate",
     "finance": {

@@ -377,7 +377,9 @@
       "noDocuments": "Dokumentų nėra.",
       "dmSubtitle": "Asmeninio pokalbio priedai",
       "groupSubtitle": "Grupės priedai",
-      "deleteConfirm": "Ištrinti šį priedą?"
+      "deleteConfirm": "Ištrinti šį priedą?",
+      "tabAudio": "Garso įrašai ({count})",
+      "noAudio": "Balso žinučių nėra."
     },
     "archive": {
       "title": "Pokalbių archyvas",
@@ -759,7 +761,9 @@
       "tabPhotos": "Nuotraukos ({count})",
       "tabDocuments": "Dokumentai ({count})",
       "noPhotos": "Nuotraukų nėra.",
-      "noDocuments": "Dokumentų nėra."
+      "noDocuments": "Dokumentų nėra.",
+      "tabAudio": "Garso įrašai ({count})",
+      "noAudio": "Balso žinučių nėra."
     },
     "deactivate": "Deaktyvuoti",
     "finance": {
