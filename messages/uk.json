@@ -311,7 +311,9 @@
     }
   },
   "chat": {
-    "writeDriver": "Написати водієві",
+    "noTrip": "Рейсу немає",
+    "noTripLast": "Останній: {route} · {status, select, DELIVERED {доставлено} other {{statusLabel}}} {date}",
+    "noTripDmDriver": "особисте листування з водієм",
     "sys": {
       "driverAssigned": "До вантажівки {plate} призначений водій {name}",
       "memberAdded": "Додано: {name}",

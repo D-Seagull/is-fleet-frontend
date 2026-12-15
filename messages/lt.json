@@ -311,7 +311,9 @@
     }
   },
   "chat": {
-    "writeDriver": "Rašyti vairuotojui",
+    "noTrip": "Reiso nėra",
+    "noTripLast": "Paskutinis: {route} · {status, select, DELIVERED {pristatytas} other {{statusLabel}}} {date}",
+    "noTripDmDriver": "asmeninis pokalbis su vairuotoju",
     "sys": {
       "driverAssigned": "Vairuotojas {name} priskirtas vilkikui {plate}",
       "memberAdded": "Pridėta: {name}",

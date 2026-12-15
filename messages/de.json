@@ -311,7 +311,9 @@
     }
   },
   "chat": {
-    "writeDriver": "Fahrer anschreiben",
+    "noTrip": "Keine Fahrt",
+    "noTripLast": "Letzte: {route} · {status, select, DELIVERED {zugestellt} other {{statusLabel}}} {date}",
+    "noTripDmDriver": "Privatchat mit dem Fahrer",
     "sys": {
       "driverAssigned": "Fahrer {name} dem Lkw {plate} zugewiesen",
       "memberAdded": "Hinzugefügt: {name}",
