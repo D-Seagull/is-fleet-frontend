@@ -311,7 +311,9 @@
     }
   },
   "chat": {
-    "writeDriver": "Message the driver",
+    "noTrip": "No trip",
+    "noTripLast": "Last: {route} · {status, select, DELIVERED {delivered} other {{statusLabel}}} {date}",
+    "noTripDmDriver": "personal chat with the driver",
     "sys": {
       "driverAssigned": "Driver {name} assigned to truck {plate}",
       "memberAdded": "Added {name}",

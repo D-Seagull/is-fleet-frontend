@@ -311,7 +311,9 @@
     }
   },
   "chat": {
-    "writeDriver": "Napisz do kierowcy",
+    "noTrip": "Brak trasy",
+    "noTripLast": "Ostatnia: {route} · {status, select, DELIVERED {dostarczona} other {{statusLabel}}} {date}",
+    "noTripDmDriver": "rozmowa prywatna z kierowcą",
     "sys": {
       "driverAssigned": "Kierowca {name} przydzielony do ciężarówki {plate}",
       "memberAdded": "Dodano: {name}",

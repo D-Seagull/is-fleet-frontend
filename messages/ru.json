@@ -311,7 +311,9 @@
     }
   },
   "chat": {
-    "writeDriver": "Написать водителю",
+    "noTrip": "Рейса нет",
+    "noTripLast": "Последний: {route} · {status, select, DELIVERED {доставлен} other {{statusLabel}}} {date}",
+    "noTripDmDriver": "личная переписка с водителем",
     "sys": {
       "driverAssigned": "Водитель {name} назначен на грузовик {plate}",
       "memberAdded": "Добавлен: {name}",
