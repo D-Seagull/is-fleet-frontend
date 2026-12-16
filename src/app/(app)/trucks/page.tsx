@@ -58,7 +58,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import {
   useTrucks,
@@ -92,8 +91,6 @@ export default function TrucksPage() {
   const tActions = useTranslations("common.actions");
   const tPicker = useTranslations("common.picker");
   const [searchQuery, setSearchQuery] = useState("");
-  // "all" | "none" (no manager) | a manager's id.
-  const [managerFilter, setManagerFilter] = useState("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [plate, setPlate] = useState("");
   const [selectedDriverId, setSelectedDriverId] = useState<string>("");
@@ -120,31 +117,7 @@ export default function TrucksPage() {
   const updateTruck = useUpdateTruck();
   const activateTruck = useActivateTruck();
 
-  // Managers that own at least one truck — the filter's options.
-  const managerOptions = Array.from(
-    new Map(
-      (trucks ?? [])
-        .filter((tr) => tr.manager)
-        .map((tr) => [tr.manager!.id, fullName(tr.manager)]),
-    ),
-  ).sort((a, b) => a[1].localeCompare(b[1]));
-  // A manager who no longer owns a truck must not leave the filter stuck.
-  const activeManagerFilter =
-    managerFilter === "all" ||
-    managerFilter === "none" ||
-    managerOptions.some(([id]) => id === managerFilter)
-      ? managerFilter
-      : "all";
-
   const filteredTrucks = (trucks ?? []).filter((truck) => {
-    if (activeManagerFilter === "none" && truck.managerId) return false;
-    if (
-      activeManagerFilter !== "all" &&
-      activeManagerFilter !== "none" &&
-      truck.managerId !== activeManagerFilter
-    ) {
-      return false;
-    }
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
@@ -379,30 +352,11 @@ export default function TrucksPage() {
             )}
           </TabsList>
 
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-            <Select value={activeManagerFilter} onValueChange={setManagerFilter}>
-              <SelectTrigger
-                className="w-[200px] shrink-0"
-                aria-label={t("filterManagerLabel")}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("filterManagerAll")}</SelectItem>
-                <SelectItem value="none">{t("filterManagerNone")}</SelectItem>
-                {managerOptions.map(([id, name]) => (
-                  <SelectItem key={id} value={id}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <PageSearch
-              value={searchQuery}
-              onChange={setSearchQuery}
-              placeholder={t("searchPlaceholder")}
-            />
-          </div>
+          <PageSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={t("searchPlaceholder")}
+          />
         </div>
 
         <TabsContent value="active" className="mt-4">
