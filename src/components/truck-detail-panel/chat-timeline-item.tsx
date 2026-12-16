@@ -336,6 +336,10 @@ function FileBubble({
         "group flex items-center gap-3",
         // Own: trigger on the LEFT, bubble on the right.
         // Other: bubble on the left, trigger on the RIGHT (reverse).
+        // Capped by the timeline (a definite width): the bubble's own
+        // max-w-full then follows it. A % cap on the bubble alone resolved
+        // against this content-sized row and cut the voice player off.
+        "max-w-[85%] min-w-0",
         isMine ? "self-end" : "self-start flex-row-reverse",
         pending && "pointer-events-none",
       )}
@@ -354,7 +358,7 @@ function FileBubble({
         className={cn(
           // w-fit so the bubble shrinks to its content (e.g. a 180px
           // photo) instead of stretching to the 80% max-w container.
-          "flex flex-col gap-0.5 max-w-[80%] w-fit min-w-0",
+          "flex flex-col gap-0.5 max-w-full w-fit min-w-0",
           isMine && "items-end",
         )}
       >
@@ -536,6 +540,10 @@ function AlbumBubble({
       className={cn(
         // A photo album is a big block — room for the reaction button beside it.
         "group flex items-center gap-4",
+        // Capped by the timeline (a definite width): the bubble's own
+        // max-w-full then follows it. A % cap on the bubble alone resolved
+        // against this content-sized row and cut the voice player off.
+        "max-w-[85%] min-w-0",
         isMine ? "self-end" : "self-start flex-row-reverse",
         pending && "pointer-events-none",
       )}
@@ -550,7 +558,7 @@ function AlbumBubble({
       )}
       <div
         className={cn(
-          "flex flex-col gap-0.5 max-w-[80%] w-fit min-w-0",
+          "flex flex-col gap-0.5 max-w-full w-fit min-w-0",
           isMine && "items-end",
         )}
       >

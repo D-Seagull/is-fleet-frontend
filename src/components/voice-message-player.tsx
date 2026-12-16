@@ -125,7 +125,12 @@ export function VoiceMessagePlayer({
   const muted = isMine ? "text-primary-foreground/70" : "text-muted-foreground";
   return (
     <div
-      className={cn("flex items-center gap-2 px-3 py-2 w-[260px]", className)}
+      className={cn(
+        // Up to 260px, narrower when the chat column is — the bar count
+        // follows the measured waveform width.
+        "flex items-center gap-2.5 pl-2 pr-3 py-2 w-[260px] max-w-full min-w-0",
+        className,
+      )}
     >
       <audio
         ref={audioRef}
@@ -149,16 +154,16 @@ export function VoiceMessagePlayer({
         onClick={toggle}
         title={isPlaying ? t("voicePause") : t("voicePlay")}
         className={cn(
-          "h-8 w-8 shrink-0 rounded-full flex items-center justify-center",
+          "h-9 w-9 shrink-0 rounded-full flex items-center justify-center transition-colors",
           isMine
-            ? "bg-primary-foreground/20 hover:bg-primary-foreground/30"
-            : "bg-primary/10 hover:bg-primary/20 text-primary",
+            ? "bg-primary-foreground text-primary hover:bg-primary-foreground/90"
+            : "bg-primary text-primary-foreground hover:bg-primary/90",
         )}
       >
         {isPlaying ? (
-          <Pause className="h-4 w-4" />
+          <Pause className="h-4 w-4 fill-current" />
         ) : (
-          <Play className="h-4 w-4 translate-x-px" />
+          <Play className="h-4 w-4 translate-x-px fill-current" />
         )}
       </button>
       <div className="flex flex-1 flex-col gap-1 min-w-0">
@@ -237,8 +242,10 @@ export function VoiceMessagePlayer({
             type="button"
             onClick={cycleSpeed}
             className={cn(
-              "shrink-0 text-[10px] font-semibold tabular-nums text-center",
-              muted,
+              "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums",
+              isMine
+                ? "bg-primary-foreground/20 text-primary-foreground"
+                : "bg-primary/10 text-primary",
             )}
           >
             {SPEEDS[speedIdx]}×
