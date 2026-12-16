@@ -104,6 +104,9 @@ export interface Trip {
   truck: { id: string; plate: string; managerId: string | null };
   stops: TripStop[];
   documents: TripDocument[];
+  /** Set → the trip is "Deleted": read-only, never active/current. */
+  deletedAt?: string | null;
+  deletedBy?: { id: string; firstName: string; lastName: string | null } | null;
 }
 
 export interface TripMessageReplyPreview {
@@ -416,8 +419,8 @@ export function useCreateTrip() {
   });
 }
 
-// Permanently delete a trip (backend hard-deletes; ADMIN/TEAMLEAD only).
-// Refreshes both the company-wide list and the per-truck list.
+// Mark a trip "Deleted" (soft: it stays in the lists, read-only). Refetches
+// the company-wide and per-truck lists so the card turns grey.
 export function useDeleteTrip() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -426,11 +429,29 @@ export function useDeleteTrip() {
       return id;
     },
     onSuccess: (id) => {
-      queryClient.setQueryData<Trip[]>(["trips"], (prev) =>
-        prev ? prev.filter((t) => t.id !== id) : prev,
-      );
       queryClient.invalidateQueries({ queryKey: ["trips"] });
       queryClient.invalidateQueries({ queryKey: ["trips-by-truck"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", id] });
+      queryClient.invalidateQueries({ queryKey: ["trucks"] });
+      queryClient.invalidateQueries({ queryKey: ["trucks-my"] });
+    },
+  });
+}
+
+// "Restore trip": clears the deleted flag (same rights as deleting).
+export function useRestoreTrip() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.post(`/trips/${id}/restore`);
+      return id;
+    },
+    onSuccess: (id) => {
+      queryClient.invalidateQueries({ queryKey: ["trips"] });
+      queryClient.invalidateQueries({ queryKey: ["trips-by-truck"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", id] });
+      queryClient.invalidateQueries({ queryKey: ["trucks"] });
+      queryClient.invalidateQueries({ queryKey: ["trucks-my"] });
     },
   });
 }

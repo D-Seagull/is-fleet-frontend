@@ -88,6 +88,7 @@ function SearchResults({
 }) {
   const t = useTranslations("search");
   const tTripStatus = useTranslations("common.tripStatus");
+  const tTrips = useTranslations("trips");
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: trucks, isLoading: trucksLoading } = useTrucks();
@@ -191,7 +192,15 @@ function SearchResults({
                   <span className="text-muted-foreground"> · #{tr.orderNumber}</span>
                 )}
               </span>
-              <StatusBadge status={tr.status}>{tTripStatus(tr.status)}</StatusBadge>
+              {tr.deletedAt ? (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {tTrips("deletedBadge")}
+                </span>
+              ) : (
+                <StatusBadge status={tr.status}>
+                  {tTripStatus(tr.status)}
+                </StatusBadge>
+              )}
             </CommandPrimitive.Item>
           ))}
         </CommandPrimitive.Group>

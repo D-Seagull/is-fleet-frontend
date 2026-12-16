@@ -452,9 +452,16 @@
     "docView": "Peržiūrėti",
     "docDownload": "Atsisiųsti",
     "deleteConfirm": "Ištrinti reisą „{title}“?",
-    "deleteConfirmDesc": "Reisas, jo pokalbis ir dokumentai bus visam laikui ištrinti. Šio veiksmo anuliuoti negalima.",
+    "deleteConfirmDesc": "Reisas bus pažymėtas „Ištrintas“: liks sąraše, pokalbis ir dokumentai bus tik skaitymui. Jį galima atkurti.",
     "deleteSuccess": "Reisas ištrintas",
     "deleteError": "Nepavyko ištrinti reiso",
+    "deletedBadge": "Ištrintas",
+    "deletedBanner": "Reisas ištrintas {date}",
+    "deletedBannerBy": "Reisas ištrintas {date} · {name}",
+    "deletedReadOnly": "Reisas ištrintas — tik skaitymui",
+    "restore": "Atkurti reisą",
+    "restoreSuccess": "Reisas atkurtas",
+    "restoreError": "Nepavyko atkurti reiso",
     "deleteTrip": "Ištrinti reisą"
   },
   "drivers": {

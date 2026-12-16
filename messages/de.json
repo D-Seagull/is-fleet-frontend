@@ -452,9 +452,16 @@
     "docView": "Ansehen",
     "docDownload": "Herunterladen",
     "deleteConfirm": "Fahrt „{title}“ löschen?",
-    "deleteConfirmDesc": "Die Fahrt, ihr Chat und die Dokumente werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+    "deleteConfirmDesc": "Die Fahrt wird als „Gelöscht“ markiert: Sie bleibt in der Liste, Chat und Dokumente sind nur lesbar. Sie kann wiederhergestellt werden.",
     "deleteSuccess": "Fahrt gelöscht",
     "deleteError": "Fahrt konnte nicht gelöscht werden",
+    "deletedBadge": "Gelöscht",
+    "deletedBanner": "Fahrt gelöscht am {date}",
+    "deletedBannerBy": "Fahrt gelöscht am {date} · {name}",
+    "deletedReadOnly": "Fahrt gelöscht — nur lesbar",
+    "restore": "Fahrt wiederherstellen",
+    "restoreSuccess": "Fahrt wiederhergestellt",
+    "restoreError": "Fahrt konnte nicht wiederhergestellt werden",
     "deleteTrip": "Fahrt löschen"
   },
   "drivers": {

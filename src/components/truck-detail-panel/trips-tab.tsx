@@ -35,6 +35,7 @@ import {
   useTripsByTruck,
   useUpdateTripStatus,
   useDeleteTrip,
+  useRestoreTrip,
   tripLoadingDate,
   TRIP_STATUS_COLORS,
   TRIP_STATUS_KEYS,
@@ -69,6 +70,8 @@ function TripCard({
   const locale = useLocale();
   const updateStatus = useUpdateTripStatus(truckId);
   const deleteTrip = useDeleteTrip();
+  const restoreTrip = useRestoreTrip();
+  const isDeleted = !!trip.deletedAt;
   const confirm = useConfirm();
   const role = useAuthStore((s) => s.user?.role);
   const userId = useAuthStore((s) => s.user?.id);
@@ -80,6 +83,15 @@ function TripCard({
     (role === "MANAGER" && trip.truck?.managerId === userId);
   const [section, setSection] = useState<"stops" | "attachments" | null>(null);
   const allDocs = trip.documents;
+
+  async function handleRestore() {
+    try {
+      await restoreTrip.mutateAsync(trip.id);
+      toast.success(tTrips("restoreSuccess"));
+    } catch {
+      toast.error(tTrips("restoreError"));
+    }
+  }
 
   async function handleDelete() {
     const ok = await confirm({
@@ -102,7 +114,7 @@ function TripCard({
       className={cn(
         "rounded-lg border bg-card flex flex-col overflow-hidden",
         variant === "active" && "border-emerald-500/40 bg-emerald-500/5",
-        variant === "done" && "opacity-60",
+        (variant === "done" || isDeleted) && "opacity-60",
         unreadCount > 0 &&
           "border-blue-500/60 border-l-4 border-l-blue-500 bg-blue-500/15",
       )}
@@ -123,7 +135,12 @@ function TripCard({
         />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <p className="text-sm font-medium truncate">
+            <p
+              className={cn(
+                "text-sm font-medium truncate",
+                isDeleted && "line-through text-muted-foreground",
+              )}
+            >
               {shortenTripTitle(trip.title)}
               {trip.orderNumber && (
                 <span className="text-muted-foreground font-normal">
@@ -181,6 +198,11 @@ function TripCard({
               </span>
             )}
           </Button>
+          {isDeleted ? (
+            <Badge variant="outline" className="whitespace-nowrap text-muted-foreground">
+              {tTrips("deletedBadge")}
+            </Badge>
+          ) : (
           <Select
             value={trip.status}
             onValueChange={(v) =>
@@ -203,6 +225,7 @@ function TripCard({
               ))}
             </SelectContent>
           </Select>
+          )}
           {canDelete && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -221,13 +244,19 @@ function TripCard({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={handleDelete}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  {tActions("delete")}
-                </DropdownMenuItem>
+                {isDeleted ? (
+                  <DropdownMenuItem onClick={handleRestore}>
+                    {tTrips("restore")}
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={handleDelete}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {tActions("delete")}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -265,8 +294,8 @@ function TripCard({
           <TripAttachmentsContent
             tripId={trip.id}
             truckId={truckId}
-            canDelete
-            canUpload
+            canDelete={!isDeleted}
+            canUpload={!isDeleted}
           />
         </div>
       )}
@@ -321,7 +350,8 @@ export function TripsTab({
   const queued: Trip[] = [];
   const done: Trip[] = [];
   for (const trip of filtered ?? []) {
-    if (trip.status === "DELIVERED") done.push(trip);
+    // A deleted trip is history: it is never the active / queued load.
+    if (trip.status === "DELIVERED" || trip.deletedAt) done.push(trip);
     else if (trip.id === current?.id) active.push(trip);
     else queued.push(trip);
   }

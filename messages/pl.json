@@ -452,9 +452,16 @@
     "docView": "Podgląd",
     "docDownload": "Pobierz",
     "deleteConfirm": "Usunąć trasę „{title}”?",
-    "deleteConfirmDesc": "Trasa, jej czat i dokumenty zostaną trwale usunięte. Nie można tego cofnąć.",
+    "deleteConfirmDesc": "Trasa zostanie oznaczona jako „Usunięta”: zostanie na liście, a czat i dokumenty będą tylko do odczytu. Można ją przywrócić.",
     "deleteSuccess": "Trasa usunięta",
     "deleteError": "Nie udało się usunąć trasy",
+    "deletedBadge": "Usunięta",
+    "deletedBanner": "Trasa usunięta {date}",
+    "deletedBannerBy": "Trasa usunięta {date} · {name}",
+    "deletedReadOnly": "Trasa usunięta — tylko do odczytu",
+    "restore": "Przywróć trasę",
+    "restoreSuccess": "Trasa przywrócona",
+    "restoreError": "Nie udało się przywrócić trasy",
     "deleteTrip": "Usuń trasę"
   },
   "drivers": {

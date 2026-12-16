@@ -47,10 +47,13 @@ const PROGRESS_RANK: Record<string, number> = {
  * the order given). Every other open trip is "queued" (shown under
  * В черзі; its chat can still be opened).
  */
-export function currentTrip<T extends { status: string; createdAt: string }>(
-  trips: T[] | undefined,
-): T | null {
-  const open = (trips ?? []).filter((tr) => tr.status !== "DELIVERED");
+export function currentTrip<
+  T extends { status: string; createdAt: string; deletedAt?: string | null },
+>(trips: T[] | undefined): T | null {
+  // A deleted trip is never the current one.
+  const open = (trips ?? []).filter(
+    (tr) => tr.status !== "DELIVERED" && !tr.deletedAt,
+  );
   open.sort((a, b) => {
     const byStatus =
       (PROGRESS_RANK[b.status] ?? 0) - (PROGRESS_RANK[a.status] ?? 0);

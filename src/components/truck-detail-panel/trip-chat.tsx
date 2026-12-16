@@ -9,7 +9,7 @@ import {
   Loader2,
   MessageSquare,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { enqueueMessage } from "@/lib/message-outbox";
 import { fullName } from "@/lib/format";
 import {
@@ -90,6 +90,8 @@ export function TripChat({
   truckManagerId?: string | null;
 }) {
   const t = useTranslations("chat");
+  const tTrips = useTranslations("trips");
+  const locale = useLocale();
   const tUpload = useTranslations("common.upload");
   const isCompanyActive = useIsCompanyActive();
   const queryClient = useQueryClient();
@@ -103,8 +105,11 @@ export function TripChat({
   useReactionsSocketSync({ tripId: trip.id });
   // Only the trip's current driver / manager may send messages in the
   // active session — backend enforces this too. Other roles see a notice.
+  // A deleted trip is read-only for everyone: no composer, no live room.
+  const isDeleted = !!trip.deletedAt;
   const isActiveParticipant =
-    trip.driverId === currentUserId || trip.managerId === currentUserId;
+    !isDeleted &&
+    (trip.driverId === currentUserId || trip.managerId === currentUserId);
   const {
     data: messages = [],
     isLoading,
@@ -242,9 +247,11 @@ export function TripChat({
 
   useEffect(() => {
     const socket = getSocket();
-    const joinRoom = () => socket.emit("joinTrip", { tripId: trip.id });
+    const joinRoom = () => {
+      if (!isDeleted) socket.emit("joinTrip", { tripId: trip.id });
+    };
     const markRead = () => {
-      if (!tabVisibleRef.current) return;
+      if (isDeleted || !tabVisibleRef.current) return;
       socket.emit("markTripRead", { tripId: trip.id });
     };
     const onConnect = () => {
@@ -418,7 +425,7 @@ export function TripChat({
       socket.off("documentDeleted", handleDocDeleted);
       socket.off("tripUpdated", handleTripUpdated);
     };
-  }, [trip.id, queryClient, truckId]);
+  }, [trip.id, queryClient, truckId, isDeleted]);
 
   // ── Typing indicator ────────────────────────────────────────────────────
   // Track who's currently typing in this trip. We only ever expect the
@@ -776,8 +783,8 @@ export function TripChat({
             <TripAttachmentsContent
               tripId={trip.id}
               truckId={truckId}
-              canDelete
-              canUpload
+              canDelete={!isDeleted}
+              canUpload={!isDeleted}
               // The Sheet is modal and would block a gallery over it: close
               // it and open the chat's gallery (same trip photos) instead.
               onOpenPhoto={(id) => {
@@ -884,18 +891,19 @@ export function TripChat({
                   }
                   item={item}
                   currentUserId={currentUserId}
-                  setReplyingTo={setReplyingTo}
+                  setReplyingTo={isDeleted ? () => {} : setReplyingTo}
                   scrollToTripMessage={scrollToTripMessage}
                   scrollToTripDoc={scrollToTripDoc}
                   onEditMessage={(id, original) => {
+                    if (isDeleted) return;
                     setEditing({ id, original });
                     setText(original);
                     setReplyingTo(null);
                     setPendingFiles([]);
                   }}
-                  onDeleteMessage={(id) => deleteMessage.mutate(id)}
-                  onDeleteDoc={(id) => deleteDocument.mutate(id)}
-                  onDeleteAlbum={(id) => deleteAlbum.mutate(id)}
+                  onDeleteMessage={(id) => !isDeleted && deleteMessage.mutate(id)}
+                  onDeleteDoc={(id) => !isDeleted && deleteDocument.mutate(id)}
+                  onDeleteAlbum={(id) => !isDeleted && deleteAlbum.mutate(id)}
                   docLabel={docLabel}
                   onImageClick={(id) => {
                     const i = galleryPhotos.findIndex((p) => p.id === id);
@@ -959,6 +967,18 @@ export function TripChat({
           </button>
         )}
       </div>
+      {isDeleted && trip.deletedAt && (
+        <div className="shrink-0 mt-2 rounded-md bg-muted px-3 py-2 text-center text-xs text-muted-foreground">
+          {trip.deletedBy
+            ? tTrips("deletedBannerBy", {
+                date: new Date(trip.deletedAt).toLocaleDateString(locale),
+                name: fullName(trip.deletedBy),
+              })
+            : tTrips("deletedBanner", {
+                date: new Date(trip.deletedAt).toLocaleDateString(locale),
+              })}
+        </div>
+      )}
       <ChatComposer
         isActiveParticipant={isActiveParticipant}
         text={text}

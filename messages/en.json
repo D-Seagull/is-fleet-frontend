@@ -452,9 +452,16 @@
     "docView": "View",
     "docDownload": "Download",
     "deleteConfirm": "Delete trip “{title}”?",
-    "deleteConfirmDesc": "The trip, its chat and documents will be permanently deleted. This cannot be undone.",
+    "deleteConfirmDesc": "The trip will be marked “Deleted”: it stays in the list, with its chat and documents read-only. It can be restored.",
     "deleteSuccess": "Trip deleted",
     "deleteError": "Couldn’t delete the trip",
+    "deletedBadge": "Deleted",
+    "deletedBanner": "Trip deleted {date}",
+    "deletedBannerBy": "Trip deleted {date} · {name}",
+    "deletedReadOnly": "Trip deleted — read-only",
+    "restore": "Restore trip",
+    "restoreSuccess": "Trip restored",
+    "restoreError": "Couldn’t restore the trip",
     "deleteTrip": "Delete trip"
   },
   "drivers": {

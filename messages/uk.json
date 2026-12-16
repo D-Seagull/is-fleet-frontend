@@ -452,9 +452,16 @@
     "docView": "Переглянути",
     "docDownload": "Завантажити",
     "deleteConfirm": "Видалити рейс «{title}»?",
-    "deleteConfirmDesc": "Рейс, його чат і документи буде видалено назавжди. Дію не можна скасувати.",
+    "deleteConfirmDesc": "Рейс буде позначено «Видалено»: він лишиться в списку, а чат і документи — лише для читання. Його можна відновити.",
     "deleteSuccess": "Рейс видалено",
     "deleteError": "Не вдалося видалити рейс",
+    "deletedBadge": "Видалено",
+    "deletedBanner": "Рейс видалено {date}",
+    "deletedBannerBy": "Рейс видалено {date} · {name}",
+    "deletedReadOnly": "Рейс видалено — лише для читання",
+    "restore": "Відновити рейс",
+    "restoreSuccess": "Рейс відновлено",
+    "restoreError": "Не вдалося відновити рейс",
     "deleteTrip": "Видалити рейс"
   },
   "drivers": {
