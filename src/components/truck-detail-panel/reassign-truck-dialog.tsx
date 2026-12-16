@@ -90,6 +90,9 @@ export function ReassignTruckDialog({
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [conflict, setConflict] = useState<TargetTruckBusy | null>(null);
+  // Третій крок конфлікту: обрати машину для зустрічного рейсу (REASSIGN).
+  const [pickingThird, setPickingThird] = useState(false);
+  const [thirdId, setThirdId] = useState<string | null>(null);
   // Успіх показуємо вікном, а не тостом: замін машини зачіпає права на чат
   // одразу двох менеджерів, і найчесніший спосіб їх оновити — перезавантажити
   // сторінку. Кнопка у вікні це й робить, без вигадок навколо кешу.
@@ -109,10 +112,28 @@ export function ReassignTruckDialog({
       .sort((a, b) => a.plate.localeCompare(b.plate));
   }, [trucks, search, trip.truck?.id]);
 
+  // Допустимі для REASSIGN: з водієм, без власного рейсу, не цільова й не
+  // поточна. Сервер перевіряє те саме ще раз (і активність машини).
+  const thirdCandidates = useMemo(
+    () =>
+      (trucks ?? [])
+        .filter(
+          (truck) =>
+            truck.id !== trip.truck?.id &&
+            truck.id !== selectedId &&
+            !!truck.currentDriver &&
+            (truck.trips?.length ?? 0) === 0,
+        )
+        .sort((a, b) => a.plate.localeCompare(b.plate)),
+    [trucks, trip.truck?.id, selectedId],
+  );
+
   function reset() {
     setSearch("");
     setSelectedId(null);
     setConflict(null);
+    setPickingThird(false);
+    setThirdId(null);
   }
 
   function close() {
@@ -133,7 +154,10 @@ export function ReassignTruckDialog({
     window.location.reload();
   }
 
-  async function submit(onConflict?: TruckConflictStrategy) {
+  async function submit(
+    onConflict?: TruckConflictStrategy,
+    reassignToTruckId?: string,
+  ) {
     const targetTruckId = selectedId;
     if (!targetTruckId) return;
     const plate = (trucks ?? []).find((x) => x.id === targetTruckId)?.plate ?? "";
@@ -142,8 +166,10 @@ export function ReassignTruckDialog({
         id: trip.id,
         targetTruckId,
         onConflict,
+        reassignToTruckId,
       });
       setConflict(null);
+      setPickingThird(false);
       setDonePlate(plate);
     } catch (error) {
       const busy = readConflict(error);
@@ -151,6 +177,8 @@ export function ReassignTruckDialog({
         setConflict(busy);
         return;
       }
+      // 409 REASSIGN_TRUCK_BUSY (третя машина зайнята) іде звичайним тостом
+      // з текстом сервера; лишаємось на виборі машини.
       toast.error(readMessage(error, t("error")));
     }
   }
@@ -201,6 +229,66 @@ export function ReassignTruckDialog({
               <Button onClick={finish}>{tActions("ok")}</Button>
             </div>
           </>
+        ) : conflict && pickingThird ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-base">
+                {t("reassignTitle")}
+              </DialogTitle>
+              <DialogDescription>
+                {t("reassignBody", {
+                  trip: shortenTripTitle(conflict.trip.title),
+                })}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="max-h-64 overflow-y-auto rounded-lg border divide-y">
+              {thirdCandidates.length === 0 ? (
+                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                  {t("reassignNoTrucks")}
+                </p>
+              ) : (
+                thirdCandidates.map((truck) => (
+                  <button
+                    key={truck.id}
+                    onClick={() => setThirdId(truck.id)}
+                    className={cn(
+                      "w-full flex items-center gap-2 px-3 py-2 text-left transition-colors",
+                      thirdId === truck.id
+                        ? "bg-muted ring-1 ring-inset ring-primary/40"
+                        : "hover:bg-muted/50",
+                    )}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">{truck.plate}</p>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <StatusDot user={truck.currentDriver!} size="xs" />
+                        {fullName(truck.currentDriver)}
+                      </p>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setPickingThird(false);
+                  setThirdId(null);
+                }}
+              >
+                {t("reassignBack")}
+              </Button>
+              <Button
+                disabled={!thirdId || assignTruck.isPending}
+                onClick={() => thirdId && submit("REASSIGN", thirdId)}
+              >
+                {t("reassignConfirm")}
+              </Button>
+            </div>
+          </>
         ) : conflict ? (
           <>
             <DialogHeader>
@@ -246,6 +334,16 @@ export function ReassignTruckDialog({
                 <span className="text-sm font-medium">{t("completeOther")}</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
                   {t("completeOtherHint")}
+                </span>
+              </button>
+              <button
+                className="rounded-lg border px-3 py-2 text-left hover:bg-accent transition-colors disabled:opacity-60"
+                disabled={assignTruck.isPending}
+                onClick={() => setPickingThird(true)}
+              >
+                <span className="text-sm font-medium">{t("reassign")}</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  {t("reassignHint")}
                 </span>
               </button>
             </div>
