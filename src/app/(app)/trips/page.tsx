@@ -5,6 +5,7 @@ import { CopyText } from "@/components/copy-text";
 import { useState, useMemo, Fragment } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { fullName } from "@/lib/format";
 import {
@@ -41,6 +42,7 @@ import {
 import {
   useTrips,
   useDeleteTrip,
+  useRestoreTrip,
   tripLoadingDate,
   TRIP_STATUS_COLORS,
   type Trip,
@@ -189,6 +191,16 @@ export default function TripsPage() {
     (user?.role === "MANAGER" && trip.truck?.managerId === user.id);
   const confirm = useConfirm();
   const deleteTrip = useDeleteTrip();
+  const restoreTrip = useRestoreTrip();
+
+  async function handleRestore(trip: Trip) {
+    try {
+      await restoreTrip.mutateAsync(trip.id);
+      toast.success(t("restoreSuccess"));
+    } catch {
+      toast.error(t("restoreError"));
+    }
+  }
 
   async function handleDelete(trip: Trip) {
     const ok = await confirm({
@@ -355,7 +367,10 @@ export default function TripsPage() {
                 return (
                   <Fragment key={trip.id}>
                     <TableRow
-                      className="align-middle cursor-pointer hover:bg-muted/40 transition-colors"
+                      className={cn(
+                        "align-middle cursor-pointer hover:bg-muted/40 transition-colors",
+                        trip.deletedAt && "opacity-60",
+                      )}
                       onClick={() => toggle(trip.id)}
                     >
                       {/* Order # — hidden on phones (secondary + searchable) */}
@@ -375,7 +390,12 @@ export default function TripsPage() {
                       {/* Trip title + date */}
                       <TableCell className="py-2 md:py-3">
                         <div className="flex flex-col gap-0.5 min-w-0">
-                          <span className="font-medium text-xs md:text-sm leading-tight truncate max-w-[40vw] md:max-w-none">
+                          <span
+                            className={cn(
+                              "font-medium text-xs md:text-sm leading-tight truncate max-w-[40vw] md:max-w-none",
+                              trip.deletedAt && "line-through",
+                            )}
+                          >
                             {trip.title}
                           </span>
                           <span className="text-[11px] md:text-xs text-muted-foreground">
@@ -394,9 +414,15 @@ export default function TripsPage() {
                       <TableCell className="hidden md:table-cell py-3">
                         <Badge
                           variant="outline"
-                          className={TRIP_STATUS_COLORS[trip.status]}
+                          className={
+                            trip.deletedAt
+                              ? "text-muted-foreground"
+                              : TRIP_STATUS_COLORS[trip.status]
+                          }
                         >
-                          {tStatus(trip.status)}
+                          {trip.deletedAt
+                            ? t("deletedBadge")
+                            : tStatus(trip.status)}
                         </Badge>
                       </TableCell>
 
@@ -480,13 +506,21 @@ export default function TripsPage() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem
-                                    className="text-destructive"
-                                    onClick={() => handleDelete(trip)}
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    {tActions("delete")}
-                                  </DropdownMenuItem>
+                                  {trip.deletedAt ? (
+                                    <DropdownMenuItem
+                                      onClick={() => handleRestore(trip)}
+                                    >
+                                      {t("restore")}
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem
+                                      className="text-destructive"
+                                      onClick={() => handleDelete(trip)}
+                                    >
+                                      <Trash2 className="mr-2 h-4 w-4" />
+                                      {tActions("delete")}
+                                    </DropdownMenuItem>
+                                  )}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             )}

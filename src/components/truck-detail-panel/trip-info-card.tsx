@@ -38,6 +38,7 @@ import {
   useUpdateTripInfo,
   useUpdateTripStatus,
   useDeleteTrip,
+  useRestoreTrip,
   TRIP_STATUS_COLORS,
   TRIP_STATUS_KEYS,
   type Trip,
@@ -101,6 +102,8 @@ export function TripInfoCard({
   const updateInfo = useUpdateTripInfo(truckId);
   const updateStatus = useUpdateTripStatus(truckId);
   const deleteTrip = useDeleteTrip();
+  const restoreTrip = useRestoreTrip();
+  const isDeleted = !!trip.deletedAt;
   const confirm = useConfirm();
   const role = useAuthStore((s) => s.user?.role);
   const userId = useAuthStore((s) => s.user?.id);
@@ -202,6 +205,15 @@ export function TripInfoCard({
     });
   }
 
+  async function handleRestore() {
+    try {
+      await restoreTrip.mutateAsync(trip.id);
+      toast.success(tTrips("restoreSuccess"));
+    } catch {
+      toast.error(tTrips("restoreError"));
+    }
+  }
+
   async function handleDelete() {
     const ok = await confirm({
       title: tTrips("deleteConfirm", { title: trip.title }),
@@ -226,7 +238,12 @@ export function TripInfoCard({
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-normal text-xs md:font-semibold md:text-sm truncate">
+            <span
+              className={cn(
+                "font-normal text-xs md:font-semibold md:text-sm truncate",
+                isDeleted && "line-through text-muted-foreground",
+              )}
+            >
               {shortenTripTitle(trip.title)}
               {trip.orderNumber && (
                 <span className="text-muted-foreground font-normal">
@@ -264,13 +281,36 @@ export function TripInfoCard({
                 )}
               </button>
             )}
-            <TripOrderButton tripId={trip.id} />
+            {!isDeleted && <TripOrderButton tripId={trip.id} />}
           </div>
           <div className="flex items-center gap-1">
             <div
               className="flex items-center gap-1"
               onClick={(e) => e.stopPropagation()}
             >
+              {isDeleted ? (
+                <>
+                  <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                    {tTrips("deletedBadge")}
+                  </span>
+                  {canDelete && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 text-xs mr-3"
+                      disabled={restoreTrip.isPending}
+                      onClick={handleRestore}
+                    >
+                      {restoreTrip.isPending ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        tTrips("restore")
+                      )}
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <>
               <Select
                 value={trip.status}
                 onValueChange={(v) =>
@@ -325,6 +365,8 @@ export function TripInfoCard({
                     <Trash2 className="h-3.5 w-3.5 text-muted-foreground group-hover/del:text-destructive" />
                   )}
                 </Button>
+              )}
+                </>
               )}
             </div>
             {collapsed ? (

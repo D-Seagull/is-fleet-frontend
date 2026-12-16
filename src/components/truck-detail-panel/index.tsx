@@ -148,7 +148,9 @@ export function TruckDetailPanel({
   // Chat access follows the TRIP, not only the truck: a trip reassigned to
   // someone else's truck keeps its manager, and that manager still has to
   // reach the chat — otherwise their unread badge can never be cleared.
-  const managesTripHere = truckTrips.some((tr) => tr.managerId === user?.id);
+  const managesTripHere = truckTrips.some(
+    (tr) => tr.managerId === user?.id && !tr.deletedAt,
+  );
 
   // Resolve chat access once truck data is available
   useEffect(() => {

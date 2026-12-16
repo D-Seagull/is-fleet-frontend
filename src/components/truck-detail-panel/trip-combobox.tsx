@@ -36,6 +36,7 @@ export function TripCombobox({
 }) {
   const t = useTranslations("truckPanel.trips");
   const tStatus = useTranslations("common.tripStatus");
+  const tTrips = useTranslations("trips");
   const [open, setOpen] = useState(false);
   const selected = trips.find((tr) => tr.id === value);
 
@@ -53,12 +54,17 @@ export function TripCombobox({
               <span
                 className={cn(
                   "h-2 w-2 rounded-full shrink-0",
-                  ACTIVE_STATUSES.includes(selected.status)
+                  ACTIVE_STATUSES.includes(selected.status) && !selected.deletedAt
                     ? "bg-emerald-500"
                     : "bg-muted-foreground/40",
                 )}
               />
-              <span className="truncate text-sm">
+              <span
+                className={cn(
+                  "truncate text-sm",
+                  selected.deletedAt && "line-through text-muted-foreground",
+                )}
+              >
                 {shortenTripTitle(selected.title)}
                 {selected.orderNumber && (
                   <span className="text-muted-foreground">
@@ -95,12 +101,17 @@ export function TripCombobox({
                   <span
                     className={cn(
                       "h-2 w-2 rounded-full shrink-0 mr-2",
-                      ACTIVE_STATUSES.includes(tr.status)
+                      ACTIVE_STATUSES.includes(tr.status) && !tr.deletedAt
                         ? "bg-emerald-500"
                         : "bg-muted-foreground/40",
                     )}
                   />
-                  <span className="flex-1 truncate">
+                  <span
+                    className={cn(
+                      "flex-1 truncate",
+                      tr.deletedAt && "line-through text-muted-foreground",
+                    )}
+                  >
                     {shortenTripTitle(tr.title)}
                     {tr.orderNumber && (
                       <span className="text-muted-foreground">
@@ -110,7 +121,7 @@ export function TripCombobox({
                     )}
                   </span>
                   <span className="text-xs text-muted-foreground ml-2 shrink-0">
-                    {tStatus(tr.status)}
+                    {tr.deletedAt ? tTrips("deletedBadge") : tStatus(tr.status)}
                   </span>
                   <Check
                     className={cn(

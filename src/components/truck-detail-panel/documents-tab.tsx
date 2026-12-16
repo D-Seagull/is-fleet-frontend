@@ -114,9 +114,12 @@ export function DocumentsTab({ truckId }: { truckId: string }) {
 
   // "+" uploads to the trip picked in the field; with none picked, to the
   // truck's only active trip. Otherwise it opens the list to choose one.
-  const activeTrips = trips.filter((tr) => ACTIVE_STATUSES.includes(tr.status));
+  const activeTrips = trips.filter(
+    (tr) => ACTIVE_STATUSES.includes(tr.status) && !tr.deletedAt,
+  );
   const uploadTrip =
-    selectedTrip ?? (activeTrips.length === 1 ? activeTrips[0] : null);
+    (selectedTrip && !selectedTrip.deletedAt ? selectedTrip : null) ??
+    (activeTrips.length === 1 ? activeTrips[0] : null);
 
   function pickTrip(id: string | null) {
     setTripFilter(id);
@@ -235,7 +238,7 @@ export function DocumentsTab({ truckId }: { truckId: string }) {
                   <span
                     className={cn(
                       "h-2 w-2 shrink-0 rounded-full",
-                      ACTIVE_STATUSES.includes(tr.status)
+                      ACTIVE_STATUSES.includes(tr.status) && !tr.deletedAt
                         ? "bg-emerald-500"
                         : "bg-muted-foreground/40",
                     )}
