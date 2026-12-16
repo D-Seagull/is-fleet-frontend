@@ -1,16 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { formatClock } from "@/hooks/use-voice-recorder";
-import { parseWaveform, placeholderWaveform } from "@/lib/waveform";
+import {
+  parseWaveform,
+  placeholderWaveform,
+  resampleBars,
+} from "@/lib/waveform";
 import { cn } from "@/lib/utils";
 
 // One voice message at a time: starting another stops the one playing.
 let playing: HTMLAudioElement | null = null;
 
 const SPEEDS = [1, 1.5, 2] as const;
+
+// Bars have a FIXED width; how many fit follows the measured width. Stretching
+// a fixed count with flex made ~1.7 px bars that the screen rounded to 1 or
+// 2 px at random — the ragged look (the phone apps got the same fix).
+const BAR_W = 3;
+const BAR_GAP = 2;
+const STEP = BAR_W + BAR_GAP;
+const WAVE_H = 24;
+const THUMB = 10;
 
 /**
  * Player inside a chat bubble: play / pause, the waveform (click to seek), the length (counting down while playing) and a 1× / 1.5× / 2× toggle.
@@ -38,10 +51,35 @@ export function VoiceMessagePlayer({
   const [realMs, setRealMs] = useState<number | null>(null);
   const [speedIdx, setSpeedIdx] = useState(0);
 
+  const waveRef = useRef<HTMLDivElement>(null);
+  const [waveWidth, setWaveWidth] = useState(0);
+  // While the pointer drags along the wave: where it is (0…1), drawn at once;
+  // the audio seeks on release.
+  const [dragRatio, setDragRatio] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = waveRef.current;
+    if (!el) return;
+    const measure = () => setWaveWidth(el.getBoundingClientRect().width);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const totalMs = durationMs || realMs || 0;
-  const progress = totalMs ? Math.min(1, currentMs / totalMs) : 0;
-  const bars = parseWaveform(waveform) ?? placeholderWaveform();
-  const playedBars = Math.round(progress * bars.length);
+  const count =
+    waveWidth > 0 ? Math.max(1, Math.floor((waveWidth + BAR_GAP) / STEP)) : 0;
+  const drawnW = Math.max(0, count * STEP - BAR_GAP);
+  const bars = useMemo(
+    () => resampleBars(parseWaveform(waveform) ?? placeholderWaveform(), count),
+    [waveform, count],
+  );
+  const progress =
+    dragRatio ?? (totalMs ? Math.min(1, currentMs / totalMs) : 0);
+  const playedBars = progress * count;
+  const started = isPlaying || currentMs > 0 || dragRatio !== null;
+  const shownMs = dragRatio !== null ? dragRatio * totalMs : currentMs;
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -64,11 +102,16 @@ export function VoiceMessagePlayer({
     }
   };
 
-  const seek = (e: React.MouseEvent<HTMLDivElement>) => {
+  const ratioAt = (clientX: number) => {
+    const el = waveRef.current;
+    if (!el || drawnW <= 0) return 0;
+    const rect = el.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - rect.left) / drawnW));
+  };
+
+  const seekTo = (ratio: number) => {
     const audio = audioRef.current;
     if (!audio || !totalMs) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
     audio.currentTime = (ratio * totalMs) / 1000;
     setCurrentMs(ratio * totalMs);
   };
@@ -120,45 +163,88 @@ export function VoiceMessagePlayer({
       </button>
       <div className="flex flex-1 flex-col gap-1 min-w-0">
         <div
+          ref={waveRef}
           role="slider"
           aria-label={t("voiceMessage")}
           aria-valuemin={0}
           aria-valuemax={Math.round(totalMs / 1000)}
-          aria-valuenow={Math.round(currentMs / 1000)}
-          onClick={seek}
-          className="flex h-6 w-full cursor-pointer items-center gap-[2px]"
+          aria-valuenow={Math.round(shownMs / 1000)}
+          className="relative w-full cursor-pointer touch-none select-none"
+          style={{ height: WAVE_H }}
+          onPointerDown={(e) => {
+            if (!totalMs) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDragRatio(ratioAt(e.clientX));
+          }}
+          onPointerMove={(e) => {
+            if (dragRatio !== null) setDragRatio(ratioAt(e.clientX));
+          }}
+          onPointerUp={(e) => {
+            if (dragRatio === null) return;
+            const r = ratioAt(e.clientX);
+            setDragRatio(null);
+            seekTo(r);
+          }}
+          onPointerCancel={() => setDragRatio(null)}
         >
-          {bars.map((v, i) => (
+          <div
+            className="pointer-events-none flex items-center"
+            style={{ height: WAVE_H, gap: BAR_GAP }}
+          >
+            {bars.map((v, i) => (
+              <div
+                key={i}
+                className={cn(
+                  "shrink-0",
+                  i < playedBars
+                    ? isMine
+                      ? "bg-primary-foreground"
+                      : "bg-primary"
+                    : isMine
+                      ? "bg-primary-foreground/35"
+                      : "bg-primary/25",
+                )}
+                style={{
+                  width: BAR_W,
+                  height: Math.round(3 + (v / 100) * (WAVE_H - 3)),
+                  borderRadius: BAR_W / 2,
+                }}
+              />
+            ))}
+          </div>
+          {started && drawnW > 0 && (
             <div
-              key={i}
               className={cn(
-                "flex-1 min-w-[2px] rounded-[1px]",
-                i < playedBars
-                  ? isMine
-                    ? "bg-primary-foreground"
-                    : "bg-primary"
-                  : isMine
-                    ? "bg-primary-foreground/35"
-                    : "bg-primary/25",
+                "pointer-events-none absolute rounded-full",
+                isMine ? "bg-primary-foreground" : "bg-primary",
               )}
-              style={{ height: `${12 + (v / 100) * 88}%` }}
+              style={{
+                width: THUMB,
+                height: THUMB,
+                top: (WAVE_H - THUMB) / 2,
+                left: Math.min(drawnW, Math.max(0, progress * drawnW)) - THUMB / 2,
+              }}
             />
-          ))}
+          )}
         </div>
-        <span className={cn("text-[10px] leading-none tabular-nums", muted)}>
-          {formatClock(isPlaying || currentMs > 0 ? currentMs : totalMs)}
-        </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className={cn("text-[10px] leading-none tabular-nums", muted)}>
+            {started
+              ? `${formatClock(shownMs)} / ${formatClock(totalMs)}`
+              : formatClock(totalMs)}
+          </span>
+          <button
+            type="button"
+            onClick={cycleSpeed}
+            className={cn(
+              "shrink-0 text-[10px] font-semibold tabular-nums text-center",
+              muted,
+            )}
+          >
+            {SPEEDS[speedIdx]}×
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={cycleSpeed}
-        className={cn(
-          "shrink-0 text-[10px] font-semibold tabular-nums w-7 text-center",
-          muted,
-        )}
-      >
-        {SPEEDS[speedIdx]}×
-      </button>
     </div>
   );
 }

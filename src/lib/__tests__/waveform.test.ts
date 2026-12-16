@@ -4,6 +4,7 @@ import {
   dbToLevel,
   parseWaveform,
   placeholderWaveform,
+  resampleBars,
   waveformToString,
 } from '../waveform';
 
@@ -63,5 +64,22 @@ describe('waveform string', () => {
   });
   it('has a placeholder with the right size', () => {
     expect(placeholderWaveform(32)).toHaveLength(32);
+  });
+});
+
+describe('resampleBars', () => {
+  it('keeps the bars when the count already fits', () => {
+    const bars = [10, 20, 30, 40];
+    expect(resampleBars(bars, 4)).toBe(bars);
+  });
+  it('averages slices when shrinking', () => {
+    expect(resampleBars([10, 30, 50, 70], 2)).toEqual([20, 60]);
+  });
+  it('repeats the nearest bar when stretching', () => {
+    expect(resampleBars([10, 90], 4)).toEqual([10, 10, 90, 90]);
+  });
+  it('is empty without room or bars', () => {
+    expect(resampleBars([10, 20], 0)).toEqual([]);
+    expect(resampleBars([], 5)).toEqual([]);
   });
 });
