@@ -123,6 +123,7 @@ export default function TrucksPage() {
     return (
       truck.plate.toLowerCase().includes(q) ||
       (fullName(truck.currentDriver)?.toLowerCase().includes(q) ?? false) ||
+      (fullName(truck.manager)?.toLowerCase().includes(q) ?? false) ||
       (truck.currentDriver?.phone?.includes(searchQuery) ?? false)
     );
   });

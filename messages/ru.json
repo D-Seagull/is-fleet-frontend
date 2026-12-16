@@ -412,7 +412,7 @@
     "noDriver": "Без водителя",
     "tabActive": "Активные",
     "tabDeactivated": "Деактивированные",
-    "searchPlaceholder": "Поиск по номеру, водителю, телефону…",
+    "searchPlaceholder": "Поиск по номеру, водителю, менеджеру, телефону…",
     "colPlate": "Номер",
     "colStatus": "Статус",
     "colDriver": "Водитель",
