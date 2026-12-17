@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Loader2, Truck, ChevronRight, Megaphone, BookTemplate, Trash2, ChevronDown, Copy, Check } from "lucide-react";
+import { Loader2, Truck, ChevronRight, Megaphone, BookTemplate, Trash2, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -39,9 +39,11 @@ import { LastSeen } from "@/components/last-seen";
 import { LicensePlate } from "@/components/license-plate";
 import {
   TruckStatusBadge,
+  isIdleRepair,
   isRepair,
+  RepairMark,
   REPAIR_ROW_CLASS,
-  REPAIR_STRIPE_CLASS,
+  truckStripeClass,
 } from "@/components/truck-status-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { IssueChip } from "@/components/issue-chip";
@@ -95,7 +97,6 @@ function TruckListItem({
   onClick: () => void;
 }) {
   const tTrucks = useTranslations("trucks");
-  const [copied, setCopied] = useState(false);
   async function copyLine(e: React.SyntheticEvent) {
     e.stopPropagation();
     const text = [truck.plate, fullName(truck.currentDriver)]
@@ -111,13 +112,12 @@ function TruckListItem({
       document.execCommand("copy");
       ta.remove();
     }
-    setCopied(true);
     toast.success(tTrucks("copied"));
-    setTimeout(() => setCopied(false), 1500);
   }
   const lastNote = truck.truckNotes?.[0];
   const hasUnread = (unread?.totalUnread ?? 0) > 0;
   const repair = isRepair(truck);
+  const idleRepair = isIdleRepair(truck);
 
   return (
     <button
@@ -127,17 +127,18 @@ function TruckListItem({
         isSelected && !isMobile
           ? "bg-accent border-primary/50 shadow-sm"
           : hasUnread
-            ? "bg-blue-100 border-blue-500/60 border-l-4 border-l-blue-500 hover:bg-blue-200/80 dark:bg-blue-900/50 dark:hover:bg-blue-900/70"
-            : repair
+            ? "bg-blue-100 border-blue-500/60 hover:bg-blue-200/80 dark:bg-blue-900/50 dark:hover:bg-blue-900/70"
+            : idleRepair
               ? REPAIR_ROW_CLASS
               : "bg-muted border-border hover:bg-secondary",
-        repair && REPAIR_STRIPE_CLASS,
+        // Left stripe in the status colour; repair → red.
+        truckStripeClass(truck),
       )}
     >
       <div className="flex flex-col gap-1.5 flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <LicensePlate plate={truck.plate} className="min-w-0" />
-          {/* span, not <button>: the whole row is already a button */}
+          {/* Tap the plate → plate + driver copied. span, not <button>:
+              the whole row is already a button. */}
           <span
             role="button"
             tabIndex={0}
@@ -149,11 +150,12 @@ function TruckListItem({
                 void copyLine(e);
               }
             }}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
+            className="inline-flex min-w-0 cursor-copy rounded-[4px] hover:opacity-80"
           >
-            {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
+            <LicensePlate plate={truck.plate} className="min-w-0" />
           </span>
-          <span className="flex-1" />
+          {repair && <RepairMark />}
+          <span className="flex-1 min-w-0" />
           {hasUnread && (
             <span className="inline-flex items-center justify-center min-w-[20px] h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold px-1.5 leading-none shrink-0">
               {unread!.totalUnread}

@@ -31,3 +31,19 @@ export const TRIP_STATUS_CLASS: Record<TripStatus | "NONE", string> = {
   // No trip on the truck («Вільна» / «Без рейсу») — neutral slate, its own hue.
   NONE: "bg-slate-500/12 text-slate-600 border-slate-500/30 dark:text-slate-300",
 };
+
+/** Left stripe of a truck card / row in its status colour (repair → red). */
+export const STATUS_STRIPE_CLASS: Record<TripStatus | "NONE" | "REPAIR", string> = {
+  ASSIGNED: "border-l-4 border-l-blue-500",
+  ACCEPTED: "border-l-4 border-l-green-500",
+  ON_WAY: "border-l-4 border-l-yellow-500",
+  ON_SITE: "border-l-4 border-l-orange-500",
+  LOADED: "border-l-4 border-l-purple-500",
+  DELIVERED: "border-l-4 border-l-cyan-500",
+  NONE: "border-l-4 border-l-slate-400",
+  REPAIR: "border-l-4 border-l-red-500",
+};
+
+/** «Ремонт» badge (a truck without a trip that is in repair). */
+export const REPAIR_BADGE_CLASS =
+  "bg-red-500/12 text-red-600 border-red-500/30 dark:text-red-400";
