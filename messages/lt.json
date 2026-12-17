@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "Mano sunkvežimiai",
+    "searchPlaceholder": "Ieškoti pagal numerį, vairuotoją, telefoną, užsakymo Nr.…",
+    "nothingFound": "Nieko nerasta",
     "empty": "Jums dar nepriskirta sunkvežimių.",
     "selectPrompt": "Pasirinkite sunkvežimį, kad pradėtumėte darbą",
     "broadcast": {
@@ -927,7 +929,9 @@
       "lastActivity": "Paskutinė veikla",
       "silent": "Savaitė tylos",
       "neverSignedIn": "{n} vairuotojų niekada neprisijungė",
-      "neverHint": "Greičiausiai diegimas užstrigo."
+      "neverHint": "Greičiausiai diegimas užstrigo.",
+      "neverSearchPlaceholder": "Ieškoti pagal vardą, telefoną arba ID…",
+      "neverNoResults": "Nieko nerasta"
     },
     "trucks": {
       "title": "Vilkikai",
@@ -939,7 +943,10 @@
       "colManager": "Vadybininkas",
       "colTrips": "Reisai laikotarpiu",
       "active": "Aktyvus",
-      "inactive": "Neaktyvus"
+      "inactive": "Neaktyvus",
+      "searchPlaceholder": "Ieškoti pagal numerį, vairuotoją, vadybininką, ID…",
+      "noResults": "Nieko nerasta",
+      "colId": "ID"
     },
     "loginIssues": {
       "title": "Prisijungimo problemos",
@@ -993,8 +1000,9 @@
       "colStatus": "Būsena",
       "colDate": "Registracijos data",
       "emptyHint": "Įmonių dar nėra — spustelėkite „{button}“.",
-      "searchPlaceholder": "Ieškoti įmonės…",
-      "noResults": "Nieko nerasta pagal „{query}“"
+      "searchPlaceholder": "Ieškoti pagal pavadinimą arba ID…",
+      "noResults": "Nieko nerasta pagal „{query}“",
+      "colId": "ID"
     },
     "newCompany": {
       "button": "Nauja įmonė",
@@ -1047,7 +1055,11 @@
       "colContact": "Kontaktas",
       "reactivate": "Aktyvuoti",
       "reactivateSuccess": "Įmonė aktyvuota",
-      "reactivateError": "Nepavyko aktyvuoti"
+      "reactivateError": "Nepavyko aktyvuoti",
+      "usersSearchPlaceholder": "Ieškoti pagal vardą, el. paštą, telefoną, rolę, ID…",
+      "usersNoResults": "Nieko nerasta",
+      "colId": "ID",
+      "companyId": "Įmonės ID"
     },
     "support": {
       "title": "IS Fleet contact",

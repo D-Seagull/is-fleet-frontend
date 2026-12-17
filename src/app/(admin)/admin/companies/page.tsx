@@ -23,8 +23,9 @@ import { Badge } from "@/components/ui/badge";
 import { useAiUsage, usd } from "@/hooks/use-admin-ai-usage";
 import { NewCompanyDialog } from "./_components/new-company-dialog";
 import { BillingStatusBadge } from "./_components/billing-status-badge";
+import { AdminId } from "@/components/admin-id";
 
-const COLS = 10;
+const COLS = 11;
 
 /**
  * Companies for invoicing: hand-set status / price / pilot end / note, plus
@@ -46,7 +47,10 @@ export default function CompaniesPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return companies ?? [];
-    return (companies ?? []).filter((c) => c.name.toLowerCase().includes(q));
+    // Name, or a pasted company ID (full or the short 8-char prefix).
+    return (companies ?? []).filter(
+      (c) => c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q),
+    );
   }, [companies, query]);
 
   const totals = useMemo(() => {
@@ -138,6 +142,7 @@ export default function CompaniesPage() {
           <TableHeader>
             <TableRow>
               <TableHead>{t("colName")}</TableHead>
+              <TableHead>{t("colId")}</TableHead>
               <TableHead>{tB("colStatus")}</TableHead>
               <TableHead className="text-right">{tB("colTrucks")}</TableHead>
               <TableHead className="text-right">{tB("colDrivers")}</TableHead>
@@ -176,6 +181,10 @@ export default function CompaniesPage() {
                       );
                     })()}
                   </Link>
+                </TableCell>
+                <TableCell>
+                  {/* No Link here — a click copies the id instead of opening. */}
+                  <AdminId id={c.id} />
                 </TableCell>
                 <TableCell>
                   <Link href={href(c.id)} className="block">
@@ -252,10 +261,10 @@ export default function CompaniesPage() {
           {filtered.length > 0 && (
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={2}>{tB("total")}</TableCell>
+                <TableCell colSpan={3}>{tB("total")}</TableCell>
                 <TableCell className="text-right">{totals.trucks}</TableCell>
                 <TableCell colSpan={3} />
-                <TableCell colSpan={5} className="text-right">
+                <TableCell colSpan={4} className="text-right">
                   {[...totals.byCurrency]
                     .map(([cur, sum]) => money(sum, cur))
                     .join(" · ") || "—"}

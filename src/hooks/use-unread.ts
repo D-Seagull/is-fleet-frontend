@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
+import { bumpMyTruck } from "@/hooks/use-trucks";
 
 export interface UnreadTripEntry {
   tripId: string;
@@ -64,11 +65,21 @@ export function useUnreadSocketSync() {
       void queryClient.invalidateQueries({ queryKey: UNREAD_QUERY_KEY });
     };
 
-    socket.on("tripUnreadChanged", onChange);
+    // A real message from someone else carries sender + truck (system
+    // signals and read receipts don't): lift that truck in My Trucks.
+    const onTripSignal = (sig?: {
+      truckId?: string | null;
+      senderName?: string;
+    }) => {
+      onChange();
+      if (sig?.senderName) bumpMyTruck(queryClient, sig.truckId);
+    };
+
+    socket.on("tripUnreadChanged", onTripSignal);
     socket.on("tripMessagesRead", onChange);
 
     return () => {
-      socket.off("tripUnreadChanged", onChange);
+      socket.off("tripUnreadChanged", onTripSignal);
       socket.off("tripMessagesRead", onChange);
     };
   }, [queryClient]);

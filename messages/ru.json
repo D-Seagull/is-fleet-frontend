@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "Мои грузовики",
+    "searchPlaceholder": "Поиск по номеру, водителю, телефону, № заказа…",
+    "nothingFound": "Ничего не найдено",
     "empty": "Вам ещё не назначено грузовиков.",
     "selectPrompt": "Выберите грузовик, чтобы начать работу",
     "broadcast": {
@@ -927,7 +929,9 @@
       "lastActivity": "Последняя активность",
       "silent": "Неделя тишины",
       "neverSignedIn": "{n} водителей ни разу не заходили",
-      "neverHint": "Похоже, онбординг застрял."
+      "neverHint": "Похоже, онбординг застрял.",
+      "neverSearchPlaceholder": "Поиск по имени, телефону или ID…",
+      "neverNoResults": "Ничего не найдено"
     },
     "trucks": {
       "title": "Грузовики",
@@ -939,7 +943,10 @@
       "colManager": "Менеджер",
       "colTrips": "Рейсов за период",
       "active": "Активен",
-      "inactive": "Неактивен"
+      "inactive": "Неактивен",
+      "searchPlaceholder": "Поиск по номеру, водителю, менеджеру, ID…",
+      "noResults": "Ничего не найдено",
+      "colId": "ID"
     },
     "loginIssues": {
       "title": "Проблемы со входом",
@@ -993,8 +1000,9 @@
       "colStatus": "Статус",
       "colDate": "Дата регистрации",
       "emptyHint": "Компаний пока нет — нажмите «{button}».",
-      "searchPlaceholder": "Поиск компании…",
-      "noResults": "Ничего не найдено по запросу «{query}»"
+      "searchPlaceholder": "Поиск по названию или ID…",
+      "noResults": "Ничего не найдено по запросу «{query}»",
+      "colId": "ID"
     },
     "newCompany": {
       "button": "Новая компания",
@@ -1047,7 +1055,11 @@
       "colContact": "Контакт",
       "reactivate": "Активировать",
       "reactivateSuccess": "Компания активирована",
-      "reactivateError": "Не удалось активировать"
+      "reactivateError": "Не удалось активировать",
+      "usersSearchPlaceholder": "Поиск по имени, email, телефону, роли, ID…",
+      "usersNoResults": "Ничего не найдено",
+      "colId": "ID",
+      "companyId": "ID компании"
     },
     "support": {
       "title": "IS Fleet contact",

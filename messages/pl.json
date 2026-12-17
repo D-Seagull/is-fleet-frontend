@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "Moje ciężarówki",
+    "searchPlaceholder": "Szukaj po numerze, kierowcy, telefonie, nr zlecenia…",
+    "nothingFound": "Nic nie znaleziono",
     "empty": "Nie przypisano Ci jeszcze żadnych ciężarówek.",
     "selectPrompt": "Wybierz ciężarówkę, aby rozpocząć pracę",
     "broadcast": {
@@ -927,7 +929,9 @@
       "lastActivity": "Ostatnia aktywność",
       "silent": "Tydzień ciszy",
       "neverSignedIn": "{n} kierowców nigdy się nie zalogowało",
-      "neverHint": "Wdrożenie prawdopodobnie utknęło."
+      "neverHint": "Wdrożenie prawdopodobnie utknęło.",
+      "neverSearchPlaceholder": "Szukaj po imieniu, telefonie lub ID…",
+      "neverNoResults": "Nic nie znaleziono"
     },
     "trucks": {
       "title": "Ciężarówki",
@@ -939,7 +943,10 @@
       "colManager": "Menedżer",
       "colTrips": "Kursy w okresie",
       "active": "Aktywna",
-      "inactive": "Nieaktywna"
+      "inactive": "Nieaktywna",
+      "searchPlaceholder": "Szukaj po numerze, kierowcy, menedżerze, ID…",
+      "noResults": "Nic nie znaleziono",
+      "colId": "ID"
     },
     "loginIssues": {
       "title": "Problemy z logowaniem",
@@ -993,8 +1000,9 @@
       "colStatus": "Status",
       "colDate": "Data rejestracji",
       "emptyHint": "Brak firm — kliknij „{button}”.",
-      "searchPlaceholder": "Szukaj firmy…",
-      "noResults": "Nic nie znaleziono dla „{query}”"
+      "searchPlaceholder": "Szukaj po nazwie lub ID…",
+      "noResults": "Nic nie znaleziono dla „{query}”",
+      "colId": "ID"
     },
     "newCompany": {
       "button": "Nowa firma",
@@ -1047,7 +1055,11 @@
       "colContact": "Kontakt",
       "reactivate": "Aktywuj",
       "reactivateSuccess": "Firma aktywowana",
-      "reactivateError": "Nie udało się aktywować"
+      "reactivateError": "Nie udało się aktywować",
+      "usersSearchPlaceholder": "Szukaj po imieniu, e-mailu, telefonie, roli, ID…",
+      "usersNoResults": "Nic nie znaleziono",
+      "colId": "ID",
+      "companyId": "ID firmy"
     },
     "support": {
       "title": "IS Fleet contact",

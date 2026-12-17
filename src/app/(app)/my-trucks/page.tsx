@@ -39,6 +39,8 @@ import { LastSeen } from "@/components/last-seen";
 import { LicensePlate } from "@/components/license-plate";
 import { StatusBadge } from "@/components/status-badge";
 import { IssueChip } from "@/components/issue-chip";
+import { PageSearch } from "@/components/page-search";
+import { matchesMyTruck, sortMyTrucks } from "@/lib/my-trucks-order";
 
 // ─── Driver line ──────────────────────────────────────────────────────────────
 
@@ -368,12 +370,11 @@ function MyTrucksContent() {
   const unreadByTruck = Object.fromEntries(
     (unreadSummary?.items ?? []).map((i) => [i.truckId, i])
   );
-  // Trucks whose trip chat has unread messages float to the top, so new
-  // activity isn't lost in a long fleet — the rest keep their order.
-  const sortedTrucks = [...(trucks ?? [])].sort(
-    (a, b) =>
-      ((unreadByTruck[a.id]?.totalUnread ?? 0) > 0 ? 0 : 1) -
-      ((unreadByTruck[b.id]?.totalUnread ?? 0) > 0 ? 0 : 1)
+  // Like a messenger: the truck with the newest chat message on top, the
+  // ones without messages below by plate. Unread only highlights a row.
+  const [searchQuery, setSearchQuery] = useState("");
+  const sortedTrucks = sortMyTrucks(
+    (trucks ?? []).filter((tr) => matchesMyTruck(tr, searchQuery)),
   );
   // `?truck=<id>&tab=<tab>` opens that truck in the panel: what a Windows
   // notification, the bell or a status toast links to (lib/truck-link), and
@@ -444,6 +445,10 @@ function MyTrucksContent() {
         <p className="text-sm text-muted-foreground text-center px-3 py-10">
           {t("empty")}
         </p>
+      ) : sortedTrucks.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center px-3 py-10">
+          {t("nothingFound")}
+        </p>
       ) : (
         sortedTrucks.map((truck) => (
           <TruckListItem
@@ -459,6 +464,17 @@ function MyTrucksContent() {
     </div>
   );
 
+  const search = (
+    <div className="px-2 pt-2 shrink-0">
+      <PageSearch
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder={t("searchPlaceholder")}
+        className="w-full sm:w-full"
+      />
+    </div>
+  );
+
   // ── Mobile: full-width list, tap → navigate ──
   if (isMobile) {
     return (
@@ -470,6 +486,7 @@ function MyTrucksContent() {
           </h1>
           <BroadcastDialog />
         </div>
+        {search}
         {truckList}
       </div>
     );
@@ -486,6 +503,7 @@ function MyTrucksContent() {
           </h2>
           <BroadcastDialog />
         </div>
+        {search}
         {truckList}
       </div>
 

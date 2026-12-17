@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { UiLocalePicker } from "@/components/ui-locale-picker";
 import {
   useNewBugCount,
   useBugReportsSocketSync,
@@ -98,7 +99,11 @@ export default function AdminLayout({
       <SidebarInset className="flex h-svh flex-col min-w-0 overflow-hidden">
         <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background px-4">
           <SidebarTrigger className="text-muted-foreground" />
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            {/* All UI languages one click away — the admin checks every locale. */}
+            <UiLocalePicker variant="compact" />
+            <ThemeToggle />
+          </div>
         </header>
         <main className="flex-1 overflow-y-auto overflow-x-hidden">
           {children}

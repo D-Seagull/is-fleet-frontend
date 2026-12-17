@@ -56,6 +56,8 @@ import { BillingCard } from "../_components/billing-card";
 import { AiCard } from "../_components/ai-card";
 import { UsageCard } from "../_components/usage-card";
 import { TrucksCard } from "../_components/trucks-card";
+import { CollapsibleListCard } from "../_components/collapsible-list-card";
+import { AdminId } from "@/components/admin-id";
 import type { AdminCompanyUser } from "@/hooks/use-admin-company";
 
 export default function AdminCompanyDetailPage() {
@@ -247,6 +249,10 @@ function CompanyHeader({
                 year: "numeric",
               }),
             })}
+          </p>
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            {t("companyId")}
+            <AdminId id={data.id} />
           </p>
         </div>
       </div>
@@ -447,35 +453,57 @@ function UsersCard({
   const t = useTranslations("admin.detail");
   const tRoles = useTranslations("common.roles");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Users className="h-4 w-4" />
-          {t("usersTitle")}
-          {users ? ` (${users.length})` : ""}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {isLoading || !users ? (
-          <div className="flex items-center gap-2 text-muted-foreground text-sm">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("usersLoading")}
-          </div>
-        ) : users.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-6">
-            {t("usersEmpty")}
-          </div>
-        ) : (
+    <CollapsibleListCard
+      icon={<Users className="h-4 w-4" />}
+      title={t("usersTitle")}
+      count={users?.length}
+      searchPlaceholder={t("usersSearchPlaceholder")}
+    >
+      {(q) => {
+        const list = (users ?? []).filter(
+          (u) =>
+            !q ||
+            [u.id, u.firstName, u.lastName, u.email, u.phone, tRoles(u.role)]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase()
+              .includes(q),
+        );
+        if (isLoading || !users) {
+          return (
+            <div className="flex items-center gap-2 text-muted-foreground text-sm">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t("usersLoading")}
+            </div>
+          );
+        }
+        if (users.length === 0) {
+          return (
+            <div className="text-sm text-muted-foreground text-center py-6">
+              {t("usersEmpty")}
+            </div>
+          );
+        }
+        if (list.length === 0) {
+          return (
+            <div className="text-sm text-muted-foreground text-center py-6">
+              {t("usersNoResults")}
+            </div>
+          );
+        }
+        return (
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("colUser")}</TableHead>
+                <TableHead>{t("colId")}</TableHead>
                 <TableHead>{t("colRole")}</TableHead>
                 <TableHead>{t("colContact")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users.map((u) => (
+              {list.map((u) => (
                 <TableRow key={u.id}>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -492,6 +520,9 @@ function UsersCard({
                     </div>
                   </TableCell>
                   <TableCell>
+                    <AdminId id={u.id} />
+                  </TableCell>
+                  <TableCell>
                     <Badge variant="outline">{tRoles(u.role)}</Badge>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
@@ -501,9 +532,10 @@ function UsersCard({
               ))}
             </TableBody>
           </Table>
-        )}
-      </CardContent>
-    </Card>
+          </div>
+        );
+      }}
+    </CollapsibleListCard>
   );
 }
 

@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "My Trucks",
+    "searchPlaceholder": "Search by plate, driver, phone, order #…",
+    "nothingFound": "Nothing found",
     "empty": "No trucks assigned to you yet.",
     "selectPrompt": "Select a truck to start working",
     "broadcast": {
@@ -927,7 +929,9 @@
       "lastActivity": "Last activity",
       "silent": "A week of silence",
       "neverSignedIn": "{n} drivers never signed in",
-      "neverHint": "Onboarding is probably stuck for them."
+      "neverHint": "Onboarding is probably stuck for them.",
+      "neverSearchPlaceholder": "Search by name, phone or ID…",
+      "neverNoResults": "Nothing found"
     },
     "trucks": {
       "title": "Trucks",
@@ -939,7 +943,10 @@
       "colManager": "Manager",
       "colTrips": "Trips in period",
       "active": "Active",
-      "inactive": "Inactive"
+      "inactive": "Inactive",
+      "searchPlaceholder": "Search by plate, driver, manager, ID…",
+      "noResults": "Nothing found",
+      "colId": "ID"
     },
     "loginIssues": {
       "title": "Sign-in issues",
@@ -993,8 +1000,9 @@
       "colStatus": "Status",
       "colDate": "Registration date",
       "emptyHint": "No companies yet — click “{button}”.",
-      "searchPlaceholder": "Search company…",
-      "noResults": "Nothing found for “{query}”"
+      "searchPlaceholder": "Search by name or ID…",
+      "noResults": "Nothing found for “{query}”",
+      "colId": "ID"
     },
     "newCompany": {
       "button": "New company",
@@ -1047,7 +1055,11 @@
       "colContact": "Contact",
       "reactivate": "Activate",
       "reactivateSuccess": "Company activated",
-      "reactivateError": "Failed to activate"
+      "reactivateError": "Failed to activate",
+      "usersSearchPlaceholder": "Search by name, email, phone, role, ID…",
+      "usersNoResults": "Nothing found",
+      "colId": "ID",
+      "companyId": "Company ID"
     },
     "support": {
       "title": "IS Fleet contact",
