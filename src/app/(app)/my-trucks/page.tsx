@@ -61,9 +61,9 @@ function DriverStatusLine({
 }) {
   return (
     <span className="flex items-center gap-2 min-w-0">
-      <Avatar className="h-8 w-8 shrink-0">
+      <Avatar className="h-6 w-6 shrink-0">
         <AvatarImage src={driver.avatar ?? undefined} />
-        <AvatarFallback className="text-xs">{initials(driver)}</AvatarFallback>
+        <AvatarFallback className="text-[10px]">{initials(driver)}</AvatarFallback>
       </Avatar>
       <span className="flex flex-col min-w-0">
         <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
