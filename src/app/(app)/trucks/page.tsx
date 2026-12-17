@@ -481,7 +481,7 @@ export default function TrucksPage() {
                         className="hidden md:table-cell"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <TruckStatusBadge truck={truck} className="items-start" />
+                        <TruckStatusBadge truck={truck} />
                       </TableCell>
                       {/* driver name → driver profile */}
                       <TableCell onClick={(e) => e.stopPropagation()}>
