@@ -19,7 +19,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -54,40 +53,25 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
-import {
   useTrucks,
   useCreateTruck,
   useUpdateTruck,
   useDeactivatedTrucks,
   useActivateTruck,
   useDrivers,
-  type TruckStatus,
 } from "@/hooks/use-trucks";
 import { useAuthStore } from "@/store/auth";
 import { BackButton } from "@/components/back-button";
 import { SortableHead } from "@/components/sortable-head";
 import { LicensePlate } from "@/components/license-plate";
+import { cn } from "@/lib/utils";
+import { TruckStatusBadge, truckStatusRank, isRepair } from "@/components/truck-status-badge";
 import { useTableSort } from "@/lib/use-table-sort";
 import { PersonPicker, driverGroups } from "@/components/person-picker";
 
-const statusColors: Record<TruckStatus, string> = {
-  AVAILABLE: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  ON_TRIP: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  REPAIR: "bg-red-500/10 text-red-600 border-red-500/20",
-};
-
-
-// Status column sorts in workflow order, not alphabetically.
-const TRUCK_STATUS_ORDER: TruckStatus[] = ["AVAILABLE", "ON_TRIP", "REPAIR"];
 
 export default function TrucksPage() {
   const t = useTranslations("trucks");
-  const tStatus = useTranslations("common.truckStatus");
   const tActions = useTranslations("common.actions");
   const tPicker = useTranslations("common.picker");
   const [searchQuery, setSearchQuery] = useState("");
@@ -135,7 +119,7 @@ export default function TrucksPage() {
     toggle: sortTrucks,
   } = useTableSort("trucks", filteredTrucks, {
     plate: (tr) => tr.plate,
-    status: (tr) => TRUCK_STATUS_ORDER.indexOf(tr.status),
+    status: (tr) => truckStatusRank(tr),
     driver: (tr) => fullName(tr.currentDriver),
     manager: (tr) => fullName(tr.manager),
   });
@@ -469,7 +453,11 @@ export default function TrucksPage() {
                   sortedTrucks.map((truck) => (
                     <TableRow
                       key={truck.id}
-                      className="cursor-pointer"
+                      className={cn(
+                        "cursor-pointer",
+                        isRepair(truck) &&
+                          "bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/60",
+                      )}
                       onClick={() => router.push(`/trucks/${truck.id}`)}
                       data-state={selected.has(truck.id) ? "selected" : undefined}
                     >
@@ -493,35 +481,7 @@ export default function TrucksPage() {
                         className="hidden md:table-cell"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <Select
-                          value={truck.status}
-                          onValueChange={(v) =>
-                            updateTruck.mutate({
-                              id: truck.id,
-                              data: { status: v as TruckStatus },
-                            })
-                          }
-                        >
-                          <SelectTrigger className="h-7 w-[110px] text-xs border-0 px-2 shadow-none focus:ring-0">
-                            <Badge
-                              variant="outline"
-                              className={statusColors[truck.status]}
-                            >
-                              {tStatus(truck.status)}
-                            </Badge>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="AVAILABLE">
-                              {tStatus("AVAILABLE")}
-                            </SelectItem>
-                            <SelectItem value="ON_TRIP">
-                              {tStatus("ON_TRIP")}
-                            </SelectItem>
-                            <SelectItem value="REPAIR">
-                              {tStatus("REPAIR")}
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <TruckStatusBadge truck={truck} className="items-start" />
                       </TableCell>
                       {/* driver name → driver profile */}
                       <TableCell onClick={(e) => e.stopPropagation()}>

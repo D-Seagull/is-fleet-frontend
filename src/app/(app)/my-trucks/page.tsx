@@ -8,7 +8,7 @@ import { Loader2, Truck, ChevronRight, Megaphone, BookTemplate, Trash2, ChevronD
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { fullName } from "@/lib/format";
+import { fullName, initials } from "@/lib/format";
 import {
   Dialog,
   DialogContent,
@@ -37,7 +37,13 @@ import { cn } from "@/lib/utils";
 import { OnlineDot } from "@/components/online-dot";
 import { LastSeen } from "@/components/last-seen";
 import { LicensePlate } from "@/components/license-plate";
-import { StatusBadge } from "@/components/status-badge";
+import {
+  TruckStatusBadge,
+  isRepair,
+  REPAIR_ROW_CLASS,
+  REPAIR_STRIPE_CLASS,
+} from "@/components/truck-status-badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { IssueChip } from "@/components/issue-chip";
 import { PageSearch } from "@/components/page-search";
 import { matchesMyTruck, sortMyTrucks } from "@/lib/my-trucks-order";
@@ -54,12 +60,18 @@ function DriverStatusLine({
   driver: NonNullable<TruckType["currentDriver"]>;
 }) {
   return (
-    <span className="flex flex-col min-w-0">
-      <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
-        <span className="break-words">{fullName(driver)}</span>
-        <OnlineDot user={driver} />
+    <span className="flex items-center gap-2 min-w-0">
+      <Avatar className="h-8 w-8 shrink-0">
+        <AvatarImage src={driver.avatar ?? undefined} />
+        <AvatarFallback className="text-xs">{initials(driver)}</AvatarFallback>
+      </Avatar>
+      <span className="flex flex-col min-w-0">
+        <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
+          <span className="break-words">{fullName(driver)}</span>
+          <OnlineDot user={driver} />
+        </span>
+        <LastSeen user={driver} always className="text-xs text-muted-foreground" />
       </span>
-      <LastSeen user={driver} always className="text-xs text-muted-foreground" />
     </span>
   );
 }
@@ -82,7 +94,6 @@ function TruckListItem({
   unread?: UnreadSummaryItem;
   onClick: () => void;
 }) {
-  const tTripStatus = useTranslations("common.tripStatus");
   const tTrucks = useTranslations("trucks");
   const [copied, setCopied] = useState(false);
   async function copyLine(e: React.SyntheticEvent) {
@@ -106,7 +117,7 @@ function TruckListItem({
   }
   const lastNote = truck.truckNotes?.[0];
   const hasUnread = (unread?.totalUnread ?? 0) > 0;
-  const activeTrip = truck.trips?.[0];
+  const repair = isRepair(truck);
 
   return (
     <button
@@ -117,7 +128,10 @@ function TruckListItem({
           ? "bg-accent border-primary/50 shadow-sm"
           : hasUnread
             ? "bg-blue-100 border-blue-500/60 border-l-4 border-l-blue-500 hover:bg-blue-200/80 dark:bg-blue-900/50 dark:hover:bg-blue-900/70"
-            : "bg-muted border-border hover:bg-secondary",
+            : repair
+              ? REPAIR_ROW_CLASS
+              : "bg-muted border-border hover:bg-secondary",
+        repair && REPAIR_STRIPE_CLASS,
       )}
     >
       <div className="flex flex-col gap-1.5 flex-1 min-w-0">
@@ -145,9 +159,7 @@ function TruckListItem({
               {unread!.totalUnread}
             </span>
           )}
-          <StatusBadge status={activeTrip?.status ?? "NONE"}>
-            {tTripStatus(activeTrip?.status ?? "NONE")}
-          </StatusBadge>
+          <TruckStatusBadge truck={truck} />
         </div>
         {truck.currentDriver && <DriverStatusLine driver={truck.currentDriver} />}
         {hasUnread && unread?.latestMessage ? (
