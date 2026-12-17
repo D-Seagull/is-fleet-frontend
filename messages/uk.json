@@ -929,7 +929,9 @@
       "lastActivity": "Остання активність",
       "silent": "Тиждень тиші",
       "neverSignedIn": "{n} водіїв жодного разу не заходили",
-      "neverHint": "Схоже, онбординг застряг."
+      "neverHint": "Схоже, онбординг застряг.",
+      "neverSearchPlaceholder": "Пошук за іменем, телефоном або ID…",
+      "neverNoResults": "Нічого не знайдено"
     },
     "trucks": {
       "title": "Вантажівки",
@@ -941,7 +943,10 @@
       "colManager": "Менеджер",
       "colTrips": "Рейсів за період",
       "active": "Активна",
-      "inactive": "Неактивна"
+      "inactive": "Неактивна",
+      "searchPlaceholder": "Пошук за номером, водієм, менеджером, ID…",
+      "noResults": "Нічого не знайдено",
+      "colId": "ID"
     },
     "loginIssues": {
       "title": "Проблеми зі входом",
@@ -995,8 +1000,9 @@
       "colStatus": "Статус",
       "colDate": "Дата реєстрації",
       "emptyHint": "Компаній ще немає — натисніть «{button}».",
-      "searchPlaceholder": "Пошук компанії…",
-      "noResults": "Нічого не знайдено за запитом «{query}»"
+      "searchPlaceholder": "Пошук за назвою або ID…",
+      "noResults": "Нічого не знайдено за запитом «{query}»",
+      "colId": "ID"
     },
     "newCompany": {
       "button": "Нова компанія",
@@ -1049,7 +1055,11 @@
       "colContact": "Контакт",
       "reactivate": "Активувати",
       "reactivateSuccess": "Компанію активовано",
-      "reactivateError": "Не вдалося активувати"
+      "reactivateError": "Не вдалося активувати",
+      "usersSearchPlaceholder": "Пошук за іменем, email, телефоном, роллю, ID…",
+      "usersNoResults": "Нічого не знайдено",
+      "colId": "ID",
+      "companyId": "ID компанії"
     },
     "support": {
       "title": "IS Fleet contact",

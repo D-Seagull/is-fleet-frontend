@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Activity, Loader2 } from "lucide-react";
+import { Activity, ChevronDown, Loader2, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { AdminId } from "@/components/admin-id";
 import {
   Select,
   SelectContent,
@@ -106,33 +109,95 @@ export function UsageCard({ companyId }: { companyId: string }) {
               />
             </div>
             {data.drivers.neverSignedIn.length > 0 && (
-              <div>
-                <div className="mb-1 text-sm font-medium">
-                  {t("neverSignedIn", { n: data.drivers.neverSignedIn.length })}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {t("neverHint")}
-                </div>
-                <ul className="mt-2 divide-y rounded-lg border text-sm">
-                  {data.drivers.neverSignedIn.map((d) => (
-                    <li
-                      key={d.id}
-                      className="flex items-center justify-between gap-3 px-3 py-2"
-                    >
-                      <span className="font-medium">
-                        {`${d.firstName} ${d.lastName ?? ""}`.trim()}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {d.phone ?? "—"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <NeverSignedInList drivers={data.drivers.neverSignedIn} />
             )}
           </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+type NeverDriver = {
+  id: string;
+  firstName: string;
+  lastName: string | null;
+  phone: string | null;
+};
+
+/** Drivers who never signed in — collapsed by default, filterable by search. */
+function NeverSignedInList({ drivers }: { drivers: NeverDriver[] }) {
+  const t = useTranslations("admin.usage");
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const list = drivers.filter(
+    (d) =>
+      !q ||
+      `${d.id} ${d.firstName} ${d.lastName ?? ""} ${d.phone ?? ""}`
+        .toLowerCase()
+        .includes(q),
+  );
+
+  return (
+    <div className="rounded-lg border">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="flex flex-col">
+          <span className="text-sm font-medium">
+            {t("neverSignedIn", { n: drivers.length })}
+          </span>
+          <span className="text-xs text-muted-foreground">{t("neverHint")}</span>
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+
+      {open && (
+        <div className="flex flex-col gap-2 border-t p-3">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("neverSearchPlaceholder")}
+              className="pl-8"
+            />
+          </div>
+          {list.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              {t("neverNoResults")}
+            </p>
+          ) : (
+            <ul className="divide-y rounded-md border text-sm">
+              {list.map((d) => (
+                <li
+                  key={d.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">
+                      {`${d.firstName} ${d.lastName ?? ""}`.trim()}
+                    </span>
+                    <AdminId id={d.id} />
+                  </span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {d.phone ?? "—"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

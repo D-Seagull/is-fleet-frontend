@@ -929,7 +929,9 @@
       "lastActivity": "Letzte Aktivität",
       "silent": "Eine Woche Stille",
       "neverSignedIn": "{n} Fahrer nie angemeldet",
-      "neverHint": "Das Onboarding hängt vermutlich."
+      "neverHint": "Das Onboarding hängt vermutlich.",
+      "neverSearchPlaceholder": "Nach Name, Telefon oder ID suchen…",
+      "neverNoResults": "Nichts gefunden"
     },
     "trucks": {
       "title": "Lkw",
@@ -941,7 +943,10 @@
       "colManager": "Disponent",
       "colTrips": "Fahrten im Zeitraum",
       "active": "Aktiv",
-      "inactive": "Inaktiv"
+      "inactive": "Inaktiv",
+      "searchPlaceholder": "Nach Kennzeichen, Fahrer, Manager, ID suchen…",
+      "noResults": "Nichts gefunden",
+      "colId": "ID"
     },
     "loginIssues": {
       "title": "Anmeldeprobleme",
@@ -995,8 +1000,9 @@
       "colStatus": "Status",
       "colDate": "Registrierungsdatum",
       "emptyHint": "Noch keine Unternehmen — klicken Sie auf „{button}“.",
-      "searchPlaceholder": "Unternehmen suchen…",
-      "noResults": "Nichts gefunden für „{query}“"
+      "searchPlaceholder": "Nach Name oder ID suchen…",
+      "noResults": "Nichts gefunden für „{query}“",
+      "colId": "ID"
     },
     "newCompany": {
       "button": "Neues Unternehmen",
@@ -1049,7 +1055,11 @@
       "colContact": "Kontakt",
       "reactivate": "Aktivieren",
       "reactivateSuccess": "Unternehmen aktiviert",
-      "reactivateError": "Aktivierung fehlgeschlagen"
+      "reactivateError": "Aktivierung fehlgeschlagen",
+      "usersSearchPlaceholder": "Nach Name, E-Mail, Telefon, Rolle, ID suchen…",
+      "usersNoResults": "Nichts gefunden",
+      "colId": "ID",
+      "companyId": "Unternehmens-ID"
     },
     "support": {
       "title": "IS Fleet contact",
