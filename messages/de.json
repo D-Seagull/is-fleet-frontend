@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "Meine LKW",
+    "searchPlaceholder": "Suche nach Kennzeichen, Fahrer, Telefon, Auftragsnr.…",
+    "nothingFound": "Nichts gefunden",
     "empty": "Ihnen sind noch keine LKW zugewiesen.",
     "selectPrompt": "Wählen Sie einen LKW, um zu beginnen",
     "broadcast": {

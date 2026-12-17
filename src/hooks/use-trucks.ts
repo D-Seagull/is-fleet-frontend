@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { UNREAD_QUERY_KEY } from "@/hooks/use-unread";
 import type { TripStatus } from "@/hooks/use-trips";
+import { withLastMessageAt } from "@/lib/my-trucks-order";
 
 export type TruckStatus = "AVAILABLE" | "ON_TRIP" | "REPAIR";
 
@@ -35,7 +36,9 @@ export interface Truck {
   } | null;
   truckNotes: { content: string; createdAt: string }[];
   /** Активний тріп (не DELIVERED), якщо є. Повертається лише з /trucks/my. */
-  trips?: { id: string; status: TripStatus }[];
+  trips?: { id: string; status: TripStatus; orderNumber?: string | null }[];
+  /** Newest chat message/file the caller can read (/trucks/my only); null = none. */
+  lastMessageAt?: string | null;
 }
 
 export interface TruckNote {
@@ -213,6 +216,20 @@ export function useDeleteTruckNote() {
       });
     },
   });
+}
+
+export const MY_TRUCKS_QUERY_KEY = ["trucks-my"] as const;
+
+/** A new chat message for this truck: lift it to the top of My Trucks. */
+export function bumpMyTruck(
+  queryClient: ReturnType<typeof useQueryClient>,
+  truckId: string | null | undefined,
+  at?: string | null,
+) {
+  if (!truckId) return;
+  queryClient.setQueryData<Truck[]>(MY_TRUCKS_QUERY_KEY, (prev) =>
+    withLastMessageAt(prev, truckId, at || new Date().toISOString()),
+  );
 }
 
 export function useMyTrucks() {

@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "Mano sunkvežimiai",
+    "searchPlaceholder": "Ieškoti pagal numerį, vairuotoją, telefoną, užsakymo Nr.…",
+    "nothingFound": "Nieko nerasta",
     "empty": "Jums dar nepriskirta sunkvežimių.",
     "selectPrompt": "Pasirinkite sunkvežimį, kad pradėtumėte darbą",
     "broadcast": {

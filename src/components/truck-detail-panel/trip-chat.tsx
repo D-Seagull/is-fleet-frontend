@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import { bumpMyTruck } from "@/hooks/use-trucks";
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -273,6 +274,8 @@ export function TripChat({
       const inSession =
         msg.session?.driverId === meId || msg.session?.managerId === meId;
       if (!isAdminRef.current && !inSession) return;
+      // Own sent message (and live ones) lift the truck in My Trucks.
+      if (inSession && !msg.isSystem) bumpMyTruck(queryClient, truckId, msg.createdAt);
 
       queryClient.setQueryData<InfiniteData<TripMessage[]>>(
         ["trip-messages", trip.id],
@@ -308,6 +311,8 @@ export function TripChat({
     };
     const handleNewDoc = (doc: TripDocumentFull) => {
       if (doc.tripId !== trip.id) return;
+      // Only trucks in my own list move; any other id is a no-op.
+      bumpMyTruck(queryClient, truckId, doc.createdAt);
       queryClient.setQueryData<TripDocumentFull[]>(
         ["documents-trip", trip.id],
         (old = []) => (old.some((d) => d.id === doc.id) ? old : [...old, doc]),

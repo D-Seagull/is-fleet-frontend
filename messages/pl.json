@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "Moje ciężarówki",
+    "searchPlaceholder": "Szukaj po numerze, kierowcy, telefonie, nr zlecenia…",
+    "nothingFound": "Nic nie znaleziono",
     "empty": "Nie przypisano Ci jeszcze żadnych ciężarówek.",
     "selectPrompt": "Wybierz ciężarówkę, aby rozpocząć pracę",
     "broadcast": {

@@ -598,6 +598,8 @@
   },
   "myTrucks": {
     "title": "My Trucks",
+    "searchPlaceholder": "Search by plate, driver, phone, order #…",
+    "nothingFound": "Nothing found",
     "empty": "No trucks assigned to you yet.",
     "selectPrompt": "Select a truck to start working",
     "broadcast": {
