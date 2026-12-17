@@ -65,7 +65,13 @@ import { BackButton } from "@/components/back-button";
 import { SortableHead } from "@/components/sortable-head";
 import { LicensePlate } from "@/components/license-plate";
 import { cn } from "@/lib/utils";
-import { TruckStatusBadge, truckStatusRank, isRepair } from "@/components/truck-status-badge";
+import {
+  TruckStatusBadge,
+  truckStatusRank,
+  isIdleRepair,
+  isRepair,
+  RepairMark,
+} from "@/components/truck-status-badge";
 import { useTableSort } from "@/lib/use-table-sort";
 import { PersonPicker, driverGroups } from "@/components/person-picker";
 
@@ -455,7 +461,7 @@ export default function TrucksPage() {
                       key={truck.id}
                       className={cn(
                         "cursor-pointer",
-                        isRepair(truck) &&
+                        isIdleRepair(truck) &&
                           "bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/60",
                       )}
                       onClick={() => router.push(`/trucks/${truck.id}`)}
@@ -476,6 +482,7 @@ export default function TrucksPage() {
                         >
                           <LicensePlate plate={truck.plate} />
                         </Link>
+                        {isRepair(truck) && <RepairMark className="ml-1.5 align-middle" />}
                       </TableCell>
                       <TableCell
                         className="hidden md:table-cell"

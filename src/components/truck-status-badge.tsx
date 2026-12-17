@@ -15,14 +15,27 @@ import { useUpdateTruck, type Truck } from "@/hooks/use-trucks";
 import { useUpdateTripStatus, type TripStatus } from "@/hooks/use-trips";
 import { useUser } from "@/store/auth";
 import { cn } from "@/lib/utils";
+import { REPAIR_BADGE_CLASS, STATUS_STRIPE_CLASS } from "@/lib/status-tone";
 
 /** Truck is marked as under repair (an independent flag on Truck.status). */
 export const isRepair = (truck: Pick<Truck, "status">) => truck.status === "REPAIR";
 
-/** Card / row tint while a truck is in repair. Unread (blue) wins the background. */
+/** Whole card / row red: repair on a truck without a trip. */
 export const REPAIR_ROW_CLASS =
   "bg-red-50 border-red-500/50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/60";
-export const REPAIR_STRIPE_CLASS = "border-l-4 border-l-red-500";
+
+/**
+ * Left stripe of a truck card: its status colour; repair → red (with a trip
+ * only the stripe is red, without one the whole card is — REPAIR_ROW_CLASS).
+ */
+export function truckStripeClass(truck: Pick<Truck, "status" | "trips">): string {
+  if (isRepair(truck)) return STATUS_STRIPE_CLASS.REPAIR;
+  return STATUS_STRIPE_CLASS[truck.trips?.[0]?.status ?? "NONE"];
+}
+
+/** Repair without a trip: the badge says «Ремонт» and the card goes red. */
+export const isIdleRepair = (truck: Pick<Truck, "status" | "trips">) =>
+  isRepair(truck) && !truck.trips?.[0];
 
 const TRIP_STATUSES: TripStatus[] = [
   "ASSIGNED",
@@ -45,8 +58,8 @@ export function RepairIcon({ className }: { className?: string }) {
 
 /**
  * One status for a truck: its current trip's status, or «Вільна» without a
- * trip. Repair is a separate flag, shown as a tools mark placed absolutely
- * under the badge (the row keeps its height). The menu: the trip's stages
+ * trip («Ремонт» when it's in repair). Repair is a separate flag; its tools
+ * mark sits next to the plate (RepairMark). The menu: the trip's stages
  * (when there is a trip), «Вільна» (no trip) and «Ремонт» (manager and up).
  */
 export function TruckStatusBadge({
@@ -82,9 +95,13 @@ export function TruckStatusBadge({
     );
   };
 
-  const label = trip ? tTrip(trip.status) : tTruck("AVAILABLE");
+  // Repair without a trip → the badge itself says «Ремонт».
+  const label = trip ? tTrip(trip.status) : repair ? tTruck("REPAIR") : tTruck("AVAILABLE");
   const badge = (
-    <StatusBadge status={trip?.status ?? "NONE"}>
+    <StatusBadge
+      status={trip?.status ?? "NONE"}
+      className={!trip && repair ? REPAIR_BADGE_CLASS : undefined}
+    >
       {label}
     </StatusBadge>
   );
@@ -100,7 +117,7 @@ export function TruckStatusBadge({
               tabIndex={0}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
-              className="cursor-pointer rounded-full outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
+              className="cursor-pointer rounded-full outline-none hover:opacity-80"
             >
               {badge}
             </span>
@@ -148,15 +165,20 @@ export function TruckStatusBadge({
       ) : (
         badge
       )}
-      {repair && (
-        <span
-          title={tTruck("REPAIR")}
-          aria-label={tTruck("REPAIR")}
-          className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 text-red-600 dark:text-red-500"
-        >
-          <RepairIcon className="h-4 w-4" />
-        </span>
-      )}
+    </span>
+  );
+}
+
+/** Tools mark next to the plate while the truck is in repair. */
+export function RepairMark({ className }: { className?: string }) {
+  const tTruck = useTranslations("common.truckStatus");
+  return (
+    <span
+      title={tTruck("REPAIR")}
+      aria-label={tTruck("REPAIR")}
+      className={cn("inline-flex shrink-0 text-red-600 dark:text-red-500", className)}
+    >
+      <RepairIcon className="h-4 w-4" />
     </span>
   );
 }
