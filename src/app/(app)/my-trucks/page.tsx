@@ -33,6 +33,7 @@ import { TruckDetailPanel } from "@/components/truck-detail-panel";
 import { useBroadcastToMyTrucks } from "@/hooks/use-trips";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useUnreadSummary, type UnreadSummaryItem } from "@/hooks/use-unread";
+import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { cn } from "@/lib/utils";
 import { OnlineDot } from "@/components/online-dot";
 import { LastSeen } from "@/components/last-seen";
@@ -381,9 +382,32 @@ function MyTrucksContent() {
   const { setOpen, isMobile } = useSidebar();
   const { data: trucks, isLoading } = useMyTrucks();
   const { data: unreadSummary } = useUnreadSummary();
-  const unreadByTruck = Object.fromEntries(
+  const { data: dmUnread } = useDmUnreadSummary();
+  const unreadByTruck: Record<string, UnreadSummaryItem> = Object.fromEntries(
     (unreadSummary?.items ?? []).map((i) => [i.truckId, i])
   );
+  // No trip → the truck's chat is the DM with its driver: its unread count
+  // and last message mark the card instead.
+  for (const tr of trucks ?? []) {
+    if (tr.trips?.length || !tr.currentDriver) continue;
+    const dm = dmUnread?.items.find((c) => c.user.id === tr.currentDriver!.id);
+    if (!dm || dm.unreadCount <= 0) continue;
+    unreadByTruck[tr.id] = {
+      truckId: tr.id,
+      plate: tr.plate,
+      totalUnread: dm.unreadCount,
+      activeTripUnread: 0,
+      pastTripsUnread: 0,
+      tripUnread: {},
+      latestMessage: {
+        content: dm.lastMessage?.content ?? "",
+        senderName: fullName(dm.user),
+        tripId: "",
+        isActiveTrip: false,
+        createdAt: dm.lastMessage?.createdAt ?? "",
+      },
+    };
+  }
   // Like a messenger: the truck with the newest chat message on top, the
   // ones without messages below by plate. Unread only highlights a row.
   const [searchQuery, setSearchQuery] = useState("");
