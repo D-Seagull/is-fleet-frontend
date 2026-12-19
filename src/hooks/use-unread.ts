@@ -70,9 +70,11 @@ export function useUnreadSocketSync() {
     const onTripSignal = (sig?: {
       truckId?: string | null;
       senderName?: string;
+      /** Server time of the message (newer backends). */
+      createdAt?: string;
     }) => {
       onChange();
-      if (sig?.senderName) bumpMyTruck(queryClient, sig.truckId);
+      if (sig?.senderName) bumpMyTruck(queryClient, sig.truckId, sig.createdAt);
     };
 
     socket.on("tripUnreadChanged", onTripSignal);

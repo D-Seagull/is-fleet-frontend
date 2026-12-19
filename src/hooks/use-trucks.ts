@@ -230,7 +230,16 @@ export function bumpMyTruck(
   queryClient.setQueryData<Truck[]>(MY_TRUCKS_QUERY_KEY, (prev) =>
     withLastMessageAt(prev, truckId, at || new Date().toISOString()),
   );
+  // Safety net: a few seconds later the server's order replaces the local
+  // guess (one refetch for a burst of messages).
+  if (reconcileTimer) clearTimeout(reconcileTimer);
+  reconcileTimer = setTimeout(() => {
+    reconcileTimer = null;
+    void queryClient.invalidateQueries({ queryKey: MY_TRUCKS_QUERY_KEY });
+  }, RECONCILE_MS);
 }
+const RECONCILE_MS = 4000;
+let reconcileTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function useMyTrucks() {
   return useQuery<Truck[]>({
