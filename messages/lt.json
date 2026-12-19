@@ -201,6 +201,7 @@
     "saveError": "Nepavyko išsaugoti."
   },
   "nav": {
+    "planner": "Planuoklis",
     "trucks": "Sunkvežimiai",
     "trips": "Reisai",
     "drivers": "Vairuotojai",
@@ -613,6 +614,34 @@
       "saveTemplate": "+ Išsaugoti kaip šabloną",
       "sendButton": "Siųsti visiems",
       "defaultTemplateName": "Šablonas"
+    }
+  },
+  "planner": {
+    "title": "Planuoklis",
+    "scopeLabel": "Kieno vilkikai",
+    "scopeMy": "Mano vilkikai",
+    "scopeAll": "Visi",
+    "searchPlaceholder": "Numeris, vairuotojas, reisas arba užsakymo nr.",
+    "emptyMy": "Jums dar nepriskirta vilkikų.",
+    "emptyAll": "Įmonė dar neturi vilkikų.",
+    "emptyColumn": "Tuščia",
+    "noDriver": "Be vairuotojo",
+    "freeSince": "Laisvas nuo {when}",
+    "you": "Jūs",
+    "voice": "Balso žinutė",
+    "late": "Vėluoja",
+    "queued": "+{count} eilėje",
+    "truckPanel": "Vilkikas",
+    "columns": {
+      "FREE": "Laisvas",
+      "LOADING": "Pakrovimas",
+      "UNLOADING": "Iškrovimas",
+      "PLANNED": "Suplanuotas"
+    },
+    "day": {
+      "today": "šiandien",
+      "tomorrow": "rytoj",
+      "yesterday": "vakar"
     }
   },
   "truckPanel": {

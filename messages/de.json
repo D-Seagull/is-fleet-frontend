@@ -201,6 +201,7 @@
     "saveError": "Speichern fehlgeschlagen."
   },
   "nav": {
+    "planner": "Planer",
     "trucks": "LKW",
     "trips": "Fahrten",
     "drivers": "Fahrer",
@@ -613,6 +614,34 @@
       "saveTemplate": "+ Als Vorlage speichern",
       "sendButton": "An alle senden",
       "defaultTemplateName": "Vorlage"
+    }
+  },
+  "planner": {
+    "title": "Planer",
+    "scopeLabel": "Wessen Fahrzeuge",
+    "scopeMy": "Meine Fahrzeuge",
+    "scopeAll": "Alle",
+    "searchPlaceholder": "Kennzeichen, Fahrer, Fahrt oder Auftragsnr.",
+    "emptyMy": "Ihnen sind noch keine Fahrzeuge zugewiesen.",
+    "emptyAll": "Die Firma hat noch keine Fahrzeuge.",
+    "emptyColumn": "Leer",
+    "noDriver": "Ohne Fahrer",
+    "freeSince": "Frei seit {when}",
+    "you": "Du",
+    "voice": "Sprachnachricht",
+    "late": "Verspätet",
+    "queued": "+{count} in der Warteschlange",
+    "truckPanel": "Fahrzeug",
+    "columns": {
+      "FREE": "Frei",
+      "LOADING": "Beladung",
+      "UNLOADING": "Entladung",
+      "PLANNED": "Geplant"
+    },
+    "day": {
+      "today": "heute",
+      "tomorrow": "morgen",
+      "yesterday": "gestern"
     }
   },
   "truckPanel": {

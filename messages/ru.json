@@ -201,6 +201,7 @@
     "saveError": "Не удалось сохранить."
   },
   "nav": {
+    "planner": "Планировщик",
     "trucks": "Грузовики",
     "trips": "Рейсы",
     "drivers": "Водители",
@@ -613,6 +614,34 @@
       "saveTemplate": "+ Сохранить как шаблон",
       "sendButton": "Отправить всем",
       "defaultTemplateName": "Шаблон"
+    }
+  },
+  "planner": {
+    "title": "Планировщик",
+    "scopeLabel": "Чьи машины",
+    "scopeMy": "Мои машины",
+    "scopeAll": "Все",
+    "searchPlaceholder": "Номер, водитель, рейс или № заказа",
+    "emptyMy": "Вам ещё не назначены грузовики.",
+    "emptyAll": "В компании ещё нет грузовиков.",
+    "emptyColumn": "Пусто",
+    "noDriver": "Без водителя",
+    "freeSince": "Свободна с {when}",
+    "you": "Вы",
+    "voice": "Голосовое сообщение",
+    "late": "Опаздывает",
+    "queued": "+{count} в очереди",
+    "truckPanel": "Грузовик",
+    "columns": {
+      "FREE": "Свободна",
+      "LOADING": "Загрузка",
+      "UNLOADING": "Разгрузка",
+      "PLANNED": "Запланирована"
+    },
+    "day": {
+      "today": "сегодня",
+      "tomorrow": "завтра",
+      "yesterday": "вчера"
     }
   },
   "truckPanel": {

@@ -201,6 +201,7 @@
     "saveError": "Nie udało się zapisać."
   },
   "nav": {
+    "planner": "Planer",
     "trucks": "Ciężarówki",
     "trips": "Trasy",
     "drivers": "Kierowcy",
@@ -613,6 +614,34 @@
       "saveTemplate": "+ Zapisz jako szablon",
       "sendButton": "Wyślij do wszystkich",
       "defaultTemplateName": "Szablon"
+    }
+  },
+  "planner": {
+    "title": "Planer",
+    "scopeLabel": "Czyje pojazdy",
+    "scopeMy": "Moje pojazdy",
+    "scopeAll": "Wszystkie",
+    "searchPlaceholder": "Rejestracja, kierowca, trasa lub nr zlecenia",
+    "emptyMy": "Nie masz jeszcze przypisanych pojazdów.",
+    "emptyAll": "Firma nie ma jeszcze pojazdów.",
+    "emptyColumn": "Pusto",
+    "noDriver": "Bez kierowcy",
+    "freeSince": "Wolny od {when}",
+    "you": "Ty",
+    "voice": "Wiadomość głosowa",
+    "late": "Spóźnia się",
+    "queued": "+{count} w kolejce",
+    "truckPanel": "Pojazd",
+    "columns": {
+      "FREE": "Wolny",
+      "LOADING": "Załadunek",
+      "UNLOADING": "Rozładunek",
+      "PLANNED": "Zaplanowany"
+    },
+    "day": {
+      "today": "dziś",
+      "tomorrow": "jutro",
+      "yesterday": "wczoraj"
     }
   },
   "truckPanel": {

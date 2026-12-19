@@ -201,6 +201,7 @@
     "saveError": "Could not save."
   },
   "nav": {
+    "planner": "Planner",
     "trucks": "Trucks",
     "trips": "Trips",
     "drivers": "Drivers",
@@ -613,6 +614,34 @@
       "saveTemplate": "+ Save current as template",
       "sendButton": "Send to all",
       "defaultTemplateName": "Template"
+    }
+  },
+  "planner": {
+    "title": "Planner",
+    "scopeLabel": "Whose trucks",
+    "scopeMy": "My trucks",
+    "scopeAll": "All",
+    "searchPlaceholder": "Plate, driver, trip or order no.",
+    "emptyMy": "No trucks are assigned to you yet.",
+    "emptyAll": "The company has no trucks yet.",
+    "emptyColumn": "Empty",
+    "noDriver": "No driver",
+    "freeSince": "Free since {when}",
+    "you": "You",
+    "voice": "Voice message",
+    "late": "Running late",
+    "queued": "+{count} queued",
+    "truckPanel": "Truck",
+    "columns": {
+      "FREE": "Free",
+      "LOADING": "Loading",
+      "UNLOADING": "Unloading",
+      "PLANNED": "Planned"
+    },
+    "day": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "yesterday": "yesterday"
     }
   },
   "truckPanel": {

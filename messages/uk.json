@@ -201,6 +201,7 @@
     "saveError": "Не вдалось зберегти."
   },
   "nav": {
+    "planner": "Планувальник",
     "trucks": "Вантажівки",
     "trips": "Рейси",
     "drivers": "Водії",
@@ -613,6 +614,34 @@
       "saveTemplate": "+ Зберегти як шаблон",
       "sendButton": "Надіслати всім",
       "defaultTemplateName": "Шаблон"
+    }
+  },
+  "planner": {
+    "title": "Планувальник",
+    "scopeLabel": "Чиї машини",
+    "scopeMy": "Мої машини",
+    "scopeAll": "Усі",
+    "searchPlaceholder": "Номер, водій, рейс або № замовлення",
+    "emptyMy": "Вам ще не призначено жодної вантажівки.",
+    "emptyAll": "У компанії ще немає вантажівок.",
+    "emptyColumn": "Порожньо",
+    "noDriver": "Без водія",
+    "freeSince": "Вільна з {when}",
+    "you": "Ви",
+    "voice": "Голосове повідомлення",
+    "late": "Запізнюється",
+    "queued": "+{count} у черзі",
+    "truckPanel": "Вантажівка",
+    "columns": {
+      "FREE": "Вільна",
+      "LOADING": "Завантаження",
+      "UNLOADING": "Розвантаження",
+      "PLANNED": "Запланована"
+    },
+    "day": {
+      "today": "сьогодні",
+      "tomorrow": "завтра",
+      "yesterday": "учора"
     }
   },
   "truckPanel": {

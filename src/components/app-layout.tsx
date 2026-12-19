@@ -24,6 +24,7 @@ import {
   Settings,
   Headset,
   Route,
+  SquareKanban,
   Bell,
 } from "lucide-react";
 import { NavItem } from "@/components/app-sidebar";
@@ -69,6 +70,7 @@ import { cn } from "@/lib/utils";
 // identity used for role-filtering and badge injection.
 type NavDef = {
   navKey:
+    | "planner"
     | "trucks"
     | "trips"
     | "drivers"
@@ -80,6 +82,7 @@ type NavDef = {
   icon: NavItem["icon"];
 };
 const BASE_NAV: NavDef[] = [
+  { navKey: "planner", href: "/planner", icon: SquareKanban },
   { navKey: "trucks", href: "/trucks", icon: Truck },
   { navKey: "trips", href: "/trips", icon: Route },
   { navKey: "drivers", href: "/drivers", icon: Users },
