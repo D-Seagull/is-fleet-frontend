@@ -2,7 +2,8 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
-import { FileText, MessageSquare, Mic } from "lucide-react";
+import { FileText, MessageSquare, Mic, Plus } from "lucide-react";
+import type { DragEvent } from "react";
 import { cn } from "@/lib/utils";
 import { fullName } from "@/lib/format";
 import { dateFnsLocale } from "@/lib/date-fns-locale";
@@ -10,6 +11,7 @@ import { TRIP_STATUS_CLASS } from "@/lib/status-tone";
 import { LicensePlate } from "@/components/license-plate";
 import { OnlineDot } from "@/components/online-dot";
 import { relativeDay, windowText, type BoardStop, type BoardTruck } from "@/lib/planner";
+import { hasStopName, stopLabel, stopTextClass } from "@/lib/stop-types";
 
 /** "сьогодні 08:00–10:00", "пт 20.12 08:00" … for a stop's window. */
 function useWhen(now: string) {
@@ -26,10 +28,13 @@ function useWhen(now: string) {
 function StopLine({ stop, now }: { stop: BoardStop; now: string }) {
   const tStop = useTranslations("common.stopType");
   const when = useWhen(now);
-  const place = stop.type === "WAYPOINT" && stop.name ? stop.name : stop.address;
+  const place = hasStopName(stop.type) && stop.type !== "PARKING" ? null : stop.address;
   return (
     <span className="text-xs text-muted-foreground line-clamp-2">
-      {tStop(stop.type)} · {when(stop.windowDate, windowText(stop))}
+      <span className={cn("font-medium", stopTextClass(stop.type))}>
+        {stopLabel(stop, (tp) => tStop(tp))}
+      </span>{" "}
+      · {when(stop.windowDate, windowText(stop))}
       {place ? ` · ${place}` : ""}
     </span>
   );
@@ -40,13 +45,22 @@ export function TruckCard({
   now,
   unread,
   selected,
+  dragging = false,
   onOpen,
+  onNewTask,
+  onDragStart,
+  onDragEnd,
 }: {
   truck: BoardTruck;
   now: string;
   unread: number;
   selected: boolean;
+  dragging?: boolean;
   onOpen: () => void;
+  /** Idle truck: open the new-task form (same as dropping it on Planned). */
+  onNewTask?: () => void;
+  onDragStart?: (e: DragEvent<HTMLElement>) => void;
+  onDragEnd?: () => void;
 }) {
   const t = useTranslations("planner");
   const tStatus = useTranslations("common.tripStatus");
@@ -62,14 +76,22 @@ export function TruckCard({
   const MsgIcon = msg?.kind === "voice" ? Mic : msg?.kind === "file" ? FileText : MessageSquare;
 
   return (
+    <div
+      draggable={!!onDragStart}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className={cn(
+        "rounded-xl border bg-card transition-[border-color,opacity] hover:border-primary/50",
+        onDragStart && "cursor-grab active:cursor-grabbing",
+        selected && "border-primary ring-2 ring-primary/15",
+        truck.trip?.late && !selected && "border-red-500/50",
+        dragging && "opacity-40",
+      )}
+    >
     <button
       type="button"
       onClick={onOpen}
-      className={cn(
-        "w-full text-left rounded-xl border bg-card p-3 flex flex-col gap-1.5 transition-colors hover:border-primary/50",
-        selected && "border-primary ring-2 ring-primary/15",
-        truck.trip?.late && !selected && "border-red-500/50",
-      )}
+      className="w-full text-left rounded-xl p-3 flex flex-col gap-1.5"
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
         <LicensePlate plate={truck.plate} className="min-w-0" />
@@ -140,5 +162,16 @@ export function TruckCard({
         </span>
       )}
     </button>
+    {onNewTask && (
+      <button
+        type="button"
+        onClick={onNewTask}
+        className="flex w-full items-center justify-center gap-1 border-t px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/5 rounded-b-xl"
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        {t("newTask")}
+      </button>
+    )}
+    </div>
   );
 }

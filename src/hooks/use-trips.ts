@@ -26,7 +26,8 @@ export type TripStatus =
   | "LOADED"
   | "DELIVERED";
 
-export type StopType = "LOADING" | "UNLOADING" | "WAYPOINT";
+// PARKING / CROSSING came with the planner (see lib/stop-types).
+export type StopType = "LOADING" | "UNLOADING" | "WAYPOINT" | "PARKING" | "CROSSING";
 
 export const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
   ASSIGNED: "Assigned",
@@ -68,6 +69,7 @@ export interface TripStop {
   windowDate: string | null; // "YYYY-MM-DD"
   windowStart: string | null; // "HH:mm"
   windowEnd: string | null; // "HH:mm"
+  windowEndDate?: string | null; // "YYYY-MM-DD" when the window runs overnight
 }
 
 export interface TripDocument {
@@ -90,6 +92,8 @@ export interface Trip {
   managerId: string;
   companyId: string;
   notes: string | null;
+  /** Trip conditions (ADR, TEMPERATURE …), see lib/stop-types. */
+  conditions?: string[];
   orderNumber: string | null;
   createdAt: string;
   updatedAt: string;
@@ -162,6 +166,7 @@ export interface StopFormData {
   windowDate?: string;
   windowStart?: string;
   windowEnd?: string;
+  windowEndDate?: string;
 }
 
 export interface CreateTripData {
@@ -169,6 +174,7 @@ export interface CreateTripData {
   driverId: string;
   truckId: string;
   notes?: string;
+  conditions?: string[];
   orderNumber?: string;
   stops?: StopFormData[];
   /** "Fill from order": same key again returns the trip already created. */
@@ -493,6 +499,7 @@ export interface UpdateStopData {
   windowDate?: string;
   windowStart?: string;
   windowEnd?: string;
+  windowEndDate?: string;
 }
 
 export function useBroadcastToMyTrucks() {
@@ -592,16 +599,18 @@ export function useUpdateTripInfo(truckId: string) {
       id,
       title,
       notes,
+      conditions,
       orderNumber,
       stops,
     }: {
       id: string;
       title?: string;
       notes?: string;
+      conditions?: string[];
       orderNumber?: string;
       stops?: UpdateStopData[];
     }) => {
-      const res = await api.patch(`/trips/${id}/info`, { title, notes, orderNumber, stops });
+      const res = await api.patch(`/trips/${id}/info`, { title, notes, conditions, orderNumber, stops });
       return res.data as Trip;
     },
     onSuccess: () => {

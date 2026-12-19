@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardMove,
   groupBoard,
   matchesBoardTruck,
   relativeDay,
@@ -66,5 +67,16 @@ describe("planner board", () => {
     expect(windowText({ windowStart: "08:00", windowEnd: "10:00" })).toBe("08:00–10:00");
     expect(windowText({ windowStart: "08:00", windowEnd: null })).toBe("08:00");
     expect(windowText({ windowStart: null, windowEnd: null })).toBe("");
+  });
+
+  it("maps a drop between columns to a status or the new-task form", () => {
+    expect(boardMove("FREE", "PLANNED")).toEqual({ kind: "newTask" });
+    expect(boardMove("FREE", "LOADING")).toBeNull();
+    expect(boardMove("PLANNED", "PLANNED")).toBeNull();
+    expect(boardMove("PLANNED", "LOADING")).toEqual({ kind: "status", status: "ON_WAY", backward: false });
+    expect(boardMove("LOADING", "UNLOADING")).toEqual({ kind: "status", status: "LOADED", backward: false });
+    expect(boardMove("UNLOADING", "FREE")).toEqual({ kind: "status", status: "DELIVERED", backward: false });
+    expect(boardMove("UNLOADING", "LOADING")).toEqual({ kind: "status", status: "ON_SITE", backward: true });
+    expect(boardMove("LOADING", "PLANNED")).toEqual({ kind: "status", status: "ACCEPTED", backward: true });
   });
 });

@@ -43,12 +43,23 @@
     "stopType": {
       "LOADING": "Beladung",
       "UNLOADING": "Entladung",
-      "WAYPOINT": "Zusätzlicher Halt"
+      "WAYPOINT": "Zusätzlicher Halt",
+      "PARKING": "Parkplatz",
+      "CROSSING": "Überfahrt"
     },
     "waypointPreset": {
       "customs": "Zoll",
       "parking": "Parkplatz",
-      "fuel": "Tanken"
+      "fuel": "Tanken",
+      "ferry": "Fähre",
+      "train": "Zug",
+      "tunnel": "Tunnel"
+    },
+    "tripCondition": {
+      "ADR": "ADR",
+      "TEMPERATURE": "Temperaturführung",
+      "PALLET_EXCHANGE": "Palettentausch",
+      "STRAPS": "Gurte"
     },
     "actions": {
       "cancel": "Abbrechen",
@@ -642,6 +653,16 @@
       "today": "heute",
       "tomorrow": "morgen",
       "yesterday": "gestern"
+    },
+    "newTask": "Neuer Auftrag",
+    "move": {
+      "title": "{plate} verschieben?",
+      "finishTitle": "Fahrt von {plate} abschließen?",
+      "desc": "Die Fahrt „{trip}“ erhält den Status „{status}“. Der Fahrer sieht die Änderung.",
+      "backDesc": "Das ist ein Schritt zurück: Die Fahrt „{trip}“ geht zurück auf „{status}“. Der Fahrer sieht die Änderung.",
+      "confirm": "Verschieben",
+      "finish": "Fahrt abschließen",
+      "failed": "Status der Fahrt konnte nicht geändert werden"
     }
   },
   "truckPanel": {
@@ -770,7 +791,8 @@
         "uploadFailed": "Die Fahrt wurde angelegt, die Auftragsdatei aber nicht gespeichert",
         "orderFile": "Auftrag",
         "pickDriverFirst": "Wählen Sie zuerst den Fahrer: Die Notizen werden in seiner Sprache verfasst"
-      }
+      },
+      "conditionsLabel": "Bedingungen"
     },
     "stop": {
       "addressPlaceholder": "Firmenname, Straße, PLZ, Stadt",
@@ -786,7 +808,10 @@
       "moveUp": "Nach oben",
       "moveDown": "Nach unten",
       "remove": "Entfernen",
-      "changeType": "Typ ändern"
+      "changeType": "Typ ändern",
+      "parkingNamePlaceholder": "Name des Parkplatzes (z. B. Saverne)",
+      "crossingNamePlaceholder": "Fähre / Zug / Tunnel",
+      "endDate": "Enddatum (bei Übernachtung)"
     },
     "documents": {
       "allTrips": "Alle Fahrten ({count})",

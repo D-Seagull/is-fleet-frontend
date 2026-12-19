@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SquareKanban, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { usePlannerBoard } from "@/hooks/use-planner";
+import { useBoardStatusMove, usePlannerBoard } from "@/hooks/use-planner";
+import { useConfirm } from "@/components/confirm-dialog";
+import { NewTripDialog } from "@/components/truck-detail-panel/new-trip-dialog";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -13,7 +16,14 @@ import { PageSearch } from "@/components/page-search";
 import { TruckCard } from "@/components/planner/truck-card";
 import { TruckDetailPanel } from "@/components/truck-detail-panel";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { BOARD_COLUMNS, groupBoard, type BoardColumn, type BoardScope, type BoardTruck } from "@/lib/planner";
+import {
+  BOARD_COLUMNS,
+  boardMove,
+  groupBoard,
+  type BoardColumn,
+  type BoardScope,
+  type BoardTruck,
+} from "@/lib/planner";
 
 const COLUMN_DOT: Record<BoardColumn, string> = {
   FREE: "bg-slate-500",
@@ -32,6 +42,14 @@ export default function PlannerPage() {
   const { data: board, isLoading } = usePlannerBoard(scope);
   const { data: unreadSummary } = useUnreadSummary();
   const { data: dmUnread } = useDmUnreadSummary();
+  const tStatus = useTranslations("common.tripStatus");
+  const confirm = useConfirm();
+  const moveStatus = useBoardStatusMove(scope);
+  // Drag state: the card in hand and the column under it.
+  const [dragged, setDragged] = useState<BoardTruck | null>(null);
+  const [overCol, setOverCol] = useState<BoardColumn | null>(null);
+  // The new-task form, opened for one truck (drop on Planned / "+ task").
+  const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
 
   // Unread per truck, as on My Trucks: the live trip's chat, or — no trip —
   // the direct messages with its driver.
@@ -50,6 +68,33 @@ export default function PlannerPage() {
     () => groupBoard(board?.trucks ?? [], query, unreadOf),
     [board, query, unreadOf],
   );
+
+  /** A card dropped on another column: new task, or a confirmed status change. */
+  async function drop(truck: BoardTruck, to: BoardColumn) {
+    const move = boardMove(truck.column, to);
+    if (!move) return;
+    if (move.kind === "newTask") {
+      setTaskFor(truck);
+      return;
+    }
+    if (!truck.trip) return;
+    const ok = await confirm({
+      title: t(move.status === "DELIVERED" ? "move.finishTitle" : "move.title", {
+        plate: truck.plate,
+      }),
+      description: t(move.backward ? "move.backDesc" : "move.desc", {
+        trip: truck.trip.title,
+        status: tStatus(move.status),
+      }),
+      confirmText: t(move.status === "DELIVERED" ? "move.finish" : "move.confirm"),
+      destructive: move.backward,
+    });
+    if (!ok) return;
+    moveStatus.mutate(
+      { truckId: truck.id, tripId: truck.trip.id, status: move.status },
+      { onError: () => toast.error(t("move.failed")) },
+    );
+  }
 
   function open(truck: BoardTruck) {
     if (isMobile) router.push(`/trucks/${truck.id}`);
@@ -106,7 +151,27 @@ export default function PlannerPage() {
               <section
                 key={col}
                 aria-label={t(`columns.${col}`)}
-                className="flex flex-col gap-2.5 rounded-xl bg-muted/70 p-2.5"
+                onDragOver={(e) => {
+                  if (!dragged || !boardMove(dragged.column, col)) return;
+                  e.preventDefault(); // allows the drop
+                  e.dataTransfer.dropEffect = "move";
+                  if (overCol !== col) setOverCol(col);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverCol(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const truck = dragged;
+                  setDragged(null);
+                  setOverCol(null);
+                  if (truck) void drop(truck, col);
+                }}
+                className={cn(
+                  "flex min-h-24 flex-col gap-2.5 rounded-xl bg-muted/70 p-2.5 transition-colors",
+                  dragged && boardMove(dragged.column, col) && "ring-1 ring-dashed ring-primary/40",
+                  overCol === col && "bg-primary/10 ring-2 ring-primary/60",
+                )}
               >
                 <h2 className="flex items-center gap-2 px-1 text-sm font-semibold">
                   <span className={cn("h-2.5 w-2.5 rounded-full", COLUMN_DOT[col])} aria-hidden="true" />
@@ -125,7 +190,18 @@ export default function PlannerPage() {
                       now={board!.now}
                       unread={unreadOf(truck)}
                       selected={truck.id === openId}
+                      dragging={dragged?.id === truck.id}
                       onOpen={() => open(truck)}
+                      onNewTask={col === "FREE" ? () => setTaskFor(truck) : undefined}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", truck.id);
+                        setDragged(truck);
+                      }}
+                      onDragEnd={() => {
+                        setDragged(null);
+                        setOverCol(null);
+                      }}
                     />
                   ))
                 )}
@@ -133,6 +209,18 @@ export default function PlannerPage() {
             ))}
           </div>
         </div>
+      )}
+
+      {taskFor && (
+        <NewTripDialog
+          key={taskFor.id}
+          truckId={taskFor.id}
+          defaultDriverId={taskFor.driver?.id}
+          showTrigger={false}
+          open
+          onOpenChange={(v) => !v && setTaskFor(null)}
+          onCreated={() => setTaskFor(null)}
+        />
       )}
 
       <Sheet open={!!openId} onOpenChange={(v) => !v && setOpenId(null)}>

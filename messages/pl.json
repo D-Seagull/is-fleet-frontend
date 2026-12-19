@@ -43,12 +43,23 @@
     "stopType": {
       "LOADING": "Załadunek",
       "UNLOADING": "Rozładunek",
-      "WAYPOINT": "Dodatkowy przystanek"
+      "WAYPOINT": "Dodatkowy przystanek",
+      "PARKING": "Parking",
+      "CROSSING": "Przeprawa"
     },
     "waypointPreset": {
       "customs": "Odprawa celna",
       "parking": "Parking",
-      "fuel": "Tankowanie"
+      "fuel": "Tankowanie",
+      "ferry": "Prom",
+      "train": "Pociąg",
+      "tunnel": "Tunel"
+    },
+    "tripCondition": {
+      "ADR": "ADR",
+      "TEMPERATURE": "Kontrola temperatury",
+      "PALLET_EXCHANGE": "Wymiana palet",
+      "STRAPS": "Pasy"
     },
     "actions": {
       "cancel": "Anuluj",
@@ -642,6 +653,16 @@
       "today": "dziś",
       "tomorrow": "jutro",
       "yesterday": "wczoraj"
+    },
+    "newTask": "Nowe zadanie",
+    "move": {
+      "title": "Przenieść {plate}?",
+      "finishTitle": "Zakończyć trasę {plate}?",
+      "desc": "Trasa „{trip}” otrzyma status „{status}”. Kierowca zobaczy zmianę.",
+      "backDesc": "To krok wstecz: trasa „{trip}” wróci do statusu „{status}”. Kierowca zobaczy zmianę.",
+      "confirm": "Przenieś",
+      "finish": "Zakończ trasę",
+      "failed": "Nie udało się zmienić statusu trasy"
     }
   },
   "truckPanel": {
@@ -770,7 +791,8 @@
         "uploadFailed": "Trasę utworzono, ale pliku zlecenia nie zapisano",
         "orderFile": "Zlecenie",
         "pickDriverFirst": "Najpierw wybierz kierowcę: notatki będą w jego języku"
-      }
+      },
+      "conditionsLabel": "Warunki"
     },
     "stop": {
       "addressPlaceholder": "Nazwa firmy, ulica, kod pocztowy, miasto",
@@ -786,7 +808,10 @@
       "moveUp": "W górę",
       "moveDown": "W dół",
       "remove": "Usuń",
-      "changeType": "Zmień typ"
+      "changeType": "Zmień typ",
+      "parkingNamePlaceholder": "Nazwa parkingu (np. Saverne)",
+      "crossingNamePlaceholder": "Prom / pociąg / tunel",
+      "endDate": "Data końca (jeśli przez noc)"
     },
     "documents": {
       "allTrips": "Wszystkie trasy ({count})",

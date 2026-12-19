@@ -7,10 +7,18 @@ export function formatStopWindow(stop: {
   windowDate: string | null;
   windowStart: string | null;
   windowEnd: string | null;
+  windowEndDate?: string | null;
 }): string {
   const start = stop.windowStart && stop.windowStart !== "00:00" ? stop.windowStart : "";
   const endRaw = stop.windowEnd && stop.windowEnd !== "00:00" ? stop.windowEnd : "";
   const end = endRaw && endRaw !== start ? endRaw : "";
+  // Overnight (a parking 18:00 → 06:00 next day): both dates.
+  if (end && stop.windowEndDate && stop.windowEndDate !== stop.windowDate) {
+    const from = [stop.windowDate ? formatWindowDate(stop.windowDate) : "", start]
+      .filter(Boolean)
+      .join(" ");
+    return `${from} – ${formatWindowDate(stop.windowEndDate)} ${end}`;
+  }
   const time = [start, end].filter(Boolean).join("–");
   const date = stop.windowDate ? formatWindowDate(stop.windowDate) : "";
   if (!time) return date; // a day without hours still tells when

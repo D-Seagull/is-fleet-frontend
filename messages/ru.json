@@ -43,12 +43,23 @@
     "stopType": {
       "LOADING": "Погрузка",
       "UNLOADING": "Разгрузка",
-      "WAYPOINT": "Дополнительная остановка"
+      "WAYPOINT": "Дополнительная остановка",
+      "PARKING": "Паркинг",
+      "CROSSING": "Переправа"
     },
     "waypointPreset": {
       "customs": "Таможня",
       "parking": "Парковка",
-      "fuel": "Заправка"
+      "fuel": "Заправка",
+      "ferry": "Паром",
+      "train": "Поезд",
+      "tunnel": "Тоннель"
+    },
+    "tripCondition": {
+      "ADR": "ADR",
+      "TEMPERATURE": "Температурный режим",
+      "PALLET_EXCHANGE": "Обмен паллет",
+      "STRAPS": "Ремни"
     },
     "actions": {
       "cancel": "Отмена",
@@ -642,6 +653,16 @@
       "today": "сегодня",
       "tomorrow": "завтра",
       "yesterday": "вчера"
+    },
+    "newTask": "Новое задание",
+    "move": {
+      "title": "Переместить {plate}?",
+      "finishTitle": "Завершить рейс {plate}?",
+      "desc": "Рейс «{trip}» получит статус «{status}». Водитель увидит изменение.",
+      "backDesc": "Это шаг назад: рейс «{trip}» вернётся в статус «{status}». Водитель увидит изменение.",
+      "confirm": "Переместить",
+      "finish": "Завершить рейс",
+      "failed": "Не удалось изменить статус рейса"
     }
   },
   "truckPanel": {
@@ -770,7 +791,8 @@
         "uploadFailed": "Рейс создан, но файл заявки не сохранён",
         "orderFile": "Заявка",
         "pickDriverFirst": "Сначала выберите водителя: заметки будут на его языке"
-      }
+      },
+      "conditionsLabel": "Условия"
     },
     "stop": {
       "addressPlaceholder": "Название компании, улица, индекс, город",
@@ -786,7 +808,10 @@
       "moveUp": "Вверх",
       "moveDown": "Вниз",
       "remove": "Удалить",
-      "changeType": "Изменить тип"
+      "changeType": "Изменить тип",
+      "parkingNamePlaceholder": "Название паркинга (напр. Saverne)",
+      "crossingNamePlaceholder": "Паром / поезд / тоннель",
+      "endDate": "Дата окончания (если через ночь)"
     },
     "documents": {
       "allTrips": "Все рейсы ({count})",

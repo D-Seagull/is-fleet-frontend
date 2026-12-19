@@ -43,12 +43,23 @@
     "stopType": {
       "LOADING": "Завантаження",
       "UNLOADING": "Розвантаження",
-      "WAYPOINT": "Додаткова зупинка"
+      "WAYPOINT": "Додаткова зупинка",
+      "PARKING": "Паркінг",
+      "CROSSING": "Переправа"
     },
     "waypointPreset": {
       "customs": "Кастомс",
       "parking": "Паркінг",
-      "fuel": "Заправка"
+      "fuel": "Заправка",
+      "ferry": "Пором",
+      "train": "Потяг",
+      "tunnel": "Тунель"
+    },
+    "tripCondition": {
+      "ADR": "ADR",
+      "TEMPERATURE": "Температурний режим",
+      "PALLET_EXCHANGE": "Обмін палет",
+      "STRAPS": "Ремені"
     },
     "actions": {
       "cancel": "Скасувати",
@@ -642,6 +653,16 @@
       "today": "сьогодні",
       "tomorrow": "завтра",
       "yesterday": "учора"
+    },
+    "newTask": "Нове завдання",
+    "move": {
+      "title": "Перемістити {plate}?",
+      "finishTitle": "Завершити рейс {plate}?",
+      "desc": "Рейс «{trip}» отримає статус «{status}». Водій побачить зміну.",
+      "backDesc": "Це крок назад: рейс «{trip}» повернеться в статус «{status}». Водій побачить зміну.",
+      "confirm": "Перемістити",
+      "finish": "Завершити рейс",
+      "failed": "Не вдалося змінити статус рейсу"
     }
   },
   "truckPanel": {
@@ -770,7 +791,8 @@
         "uploadFailed": "Рейс створено, але файл заявки не збережено",
         "orderFile": "Заявка",
         "pickDriverFirst": "Спершу виберіть водія: нотатки будуть його мовою"
-      }
+      },
+      "conditionsLabel": "Умови"
     },
     "stop": {
       "addressPlaceholder": "Назва компанії, вулиця, індекс, місто",
@@ -786,7 +808,10 @@
       "moveUp": "Вгору",
       "moveDown": "Вниз",
       "remove": "Видалити",
-      "changeType": "Змінити тип"
+      "changeType": "Змінити тип",
+      "parkingNamePlaceholder": "Назва паркінгу (напр. Saverne)",
+      "crossingNamePlaceholder": "Пором / потяг / тунель",
+      "endDate": "Дата кінця (якщо через ніч)"
     },
     "documents": {
       "allTrips": "Усі рейси ({count})",

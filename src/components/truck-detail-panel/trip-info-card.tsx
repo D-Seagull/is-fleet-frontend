@@ -60,6 +60,11 @@ import { ReassignTruckButton } from "./reassign-truck-dialog";
 import { CoordsCell } from "./coords-cell";
 import { TripOrderButton } from "./order-import";
 import { TripFinanceSection } from "./trip-finance";
+import { ConditionChips, ConditionsPicker } from "./conditions";
+import {
+  stopDotClass,
+  stopLabel as stopLabelOf,
+} from "@/lib/stop-types";
 import {
   shortenTripTitle,
   formatStopWindow,
@@ -67,11 +72,7 @@ import {
 } from "./utils";
 
 /** Fill colour for the numbered timeline dot, matching stopTypeColor's hue. */
-function stopDotBg(type: StopType): string {
-  if (type === "LOADING") return "bg-emerald-600";
-  if (type === "UNLOADING") return "bg-red-500";
-  return "bg-amber-600";
-}
+const stopDotBg = (type: StopType): string => stopDotClass(type);
 
 /** Назва рейсу з адрес: перше завантаження → останнє розвантаження. */
 function deriveTripTitle(rows: StopRowData[]): string {
@@ -125,6 +126,7 @@ export function TripInfoCard({
   const [editStops, setEditStops] = useState<StopRowData[]>([]);
   const [editTitle, setEditTitle] = useState(trip.title ?? "");
   const [editNotes, setEditNotes] = useState(trip.notes ?? "");
+  const [editConditions, setEditConditions] = useState<string[]>([]);
   const [editOrderNumber, setEditOrderNumber] = useState(
     trip.orderNumber ?? "",
   );
@@ -141,10 +143,8 @@ export function TripInfoCard({
   // stops приходять із бекенду вже відсортовані за order (єдиний маршрут).
   const stops = trip.stops;
 
-  function stopLabel(s: Trip["stops"][number]): string {
-    if (s.type === "WAYPOINT") return s.name || tStopType("WAYPOINT");
-    return tStopType(s.type);
-  }
+  const stopLabel = (s: Trip["stops"][number]): string =>
+    stopLabelOf(s, (tp) => tStopType(tp));
 
   function startEdit() {
     const toRow = (s: Trip["stops"][number]): StopRowData => ({
@@ -156,6 +156,7 @@ export function TripInfoCard({
       windowDate: s.windowDate ?? todayLocal(),
       windowStart: s.windowStart ?? "00:00",
       windowEnd: s.windowEnd ?? "00:00",
+      windowEndDate: s.windowEndDate ?? "",
     });
     const rows = stops.length
       ? stops.map(toRow)
@@ -167,6 +168,7 @@ export function TripInfoCard({
       !!trip.title && trip.title !== deriveTripTitle(rows);
     setEditTitle(trip.title ?? "");
     setEditNotes(trip.notes ?? "");
+    setEditConditions(trip.conditions ?? []);
     setEditOrderNumber(trip.orderNumber ?? "");
     setEditing(true);
   }
@@ -176,6 +178,7 @@ export function TripInfoCard({
       id: trip.id,
       title: editTitle.trim() || undefined,
       notes: editNotes || undefined,
+      conditions: editConditions,
       orderNumber: editOrderNumber || undefined,
       stops: buildStopsPayload(editStops),
     });
@@ -442,6 +445,7 @@ export function TripInfoCard({
               })}
             </div>
             <div className="flex flex-col gap-2 border-t pt-2 md:w-1/3 md:shrink-0 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+              <ConditionChips conditions={trip.conditions} />
               {trip.notes && (
                 <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
                   {trip.notes}
@@ -535,6 +539,10 @@ export function TripInfoCard({
                 onInsert={(type) => insertStop(editStops.length, type)}
               />
             </div>
+          </div>
+
+          <div className="border-t pt-2">
+            <ConditionsPicker value={editConditions} onChange={setEditConditions} />
           </div>
 
           <div className="flex flex-col gap-1 border-t pt-2">

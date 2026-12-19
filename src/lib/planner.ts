@@ -133,6 +133,48 @@ export function relativeDay(
   return null;
 }
 
+/** Same rule as the server's boardColumn (planner-board.ts), for optimistic moves. */
+export function columnForStatus(status: TripStatus | null | undefined): BoardColumn {
+  if (status === "ON_WAY" || status === "ON_SITE") return "LOADING";
+  if (status === "LOADED") return "UNLOADING";
+  if (status === "ASSIGNED" || status === "ACCEPTED") return "PLANNED";
+  return "FREE";
+}
+
+/** What dropping a card on another column does. */
+export type BoardMove =
+  | { kind: "status"; status: TripStatus; backward: boolean }
+  | { kind: "newTask" }
+  | null;
+
+const COLUMN_ORDER: Record<BoardColumn, number> = { PLANNED: 0, LOADING: 1, UNLOADING: 2, FREE: 3 };
+
+/**
+ * Dragging a card from one column to another:
+ *   Free → Planned            opens the new-task form (no trip yet);
+ *   any trip column → Loading  ON_WAY (back from Unloading: ON_SITE);
+ *   → Unloading               LOADED;
+ *   → Free                    DELIVERED (finishes the current trip);
+ *   → Planned                 ACCEPTED (back to "not set off yet").
+ * Free → Loading / Unloading has no trip to move: not allowed (null).
+ * `backward` = against the flow, the UI asks a second, sharper question.
+ */
+export function boardMove(from: BoardColumn, to: BoardColumn): BoardMove {
+  if (from === to) return null;
+  if (from === "FREE") return to === "PLANNED" ? { kind: "newTask" } : null;
+  const backward = COLUMN_ORDER[to] < COLUMN_ORDER[from];
+  switch (to) {
+    case "LOADING":
+      return { kind: "status", status: backward ? "ON_SITE" : "ON_WAY", backward };
+    case "UNLOADING":
+      return { kind: "status", status: "LOADED", backward };
+    case "FREE":
+      return { kind: "status", status: "DELIVERED", backward: false };
+    case "PLANNED":
+      return { kind: "status", status: "ACCEPTED", backward: true };
+  }
+}
+
 /** "08:00–10:00", "08:00" or "" from a stop's time window. */
 export function windowText(stop: Pick<BoardStop, "windowStart" | "windowEnd">): string {
   if (stop.windowStart && stop.windowEnd) return `${stop.windowStart}–${stop.windowEnd}`;

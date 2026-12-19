@@ -43,12 +43,23 @@
     "stopType": {
       "LOADING": "Loading",
       "UNLOADING": "Unloading",
-      "WAYPOINT": "Additional stop"
+      "WAYPOINT": "Additional stop",
+      "PARKING": "Parking",
+      "CROSSING": "Crossing"
     },
     "waypointPreset": {
       "customs": "Customs",
       "parking": "Parking",
-      "fuel": "Fuel"
+      "fuel": "Fuel",
+      "ferry": "Ferry",
+      "train": "Train",
+      "tunnel": "Tunnel"
+    },
+    "tripCondition": {
+      "ADR": "ADR",
+      "TEMPERATURE": "Temperature control",
+      "PALLET_EXCHANGE": "Pallet exchange",
+      "STRAPS": "Straps"
     },
     "actions": {
       "cancel": "Cancel",
@@ -642,6 +653,16 @@
       "today": "today",
       "tomorrow": "tomorrow",
       "yesterday": "yesterday"
+    },
+    "newTask": "New task",
+    "move": {
+      "title": "Move {plate}?",
+      "finishTitle": "Finish the trip of {plate}?",
+      "desc": "Trip \"{trip}\" will get the status \"{status}\". The driver will see the change.",
+      "backDesc": "This is a step back: trip \"{trip}\" returns to \"{status}\". The driver will see the change.",
+      "confirm": "Move",
+      "finish": "Finish trip",
+      "failed": "Could not change the trip status"
     }
   },
   "truckPanel": {
@@ -770,7 +791,8 @@
         "uploadFailed": "The trip was created, but the order file was not saved",
         "orderFile": "Order",
         "pickDriverFirst": "Choose the driver first: the notes will be in their language"
-      }
+      },
+      "conditionsLabel": "Conditions"
     },
     "stop": {
       "addressPlaceholder": "Company name, street, postcode, city",
@@ -786,7 +808,10 @@
       "moveUp": "Move up",
       "moveDown": "Move down",
       "remove": "Remove",
-      "changeType": "Change type"
+      "changeType": "Change type",
+      "parkingNamePlaceholder": "Parking name (e.g. Saverne)",
+      "crossingNamePlaceholder": "Ferry / train / tunnel",
+      "endDate": "End date (if overnight)"
     },
     "documents": {
       "allTrips": "All trips ({count})",

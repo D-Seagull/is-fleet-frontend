@@ -43,12 +43,23 @@
     "stopType": {
       "LOADING": "Pakrovimas",
       "UNLOADING": "Iškrovimas",
-      "WAYPOINT": "Papildomas sustojimas"
+      "WAYPOINT": "Papildomas sustojimas",
+      "PARKING": "Stovėjimo aikštelė",
+      "CROSSING": "Perkėla"
     },
     "waypointPreset": {
       "customs": "Muitinė",
       "parking": "Stovėjimas",
-      "fuel": "Degalinė"
+      "fuel": "Degalinė",
+      "ferry": "Keltas",
+      "train": "Traukinys",
+      "tunnel": "Tunelis"
+    },
+    "tripCondition": {
+      "ADR": "ADR",
+      "TEMPERATURE": "Temperatūros režimas",
+      "PALLET_EXCHANGE": "Padėklų mainai",
+      "STRAPS": "Diržai"
     },
     "actions": {
       "cancel": "Atšaukti",
@@ -642,6 +653,16 @@
       "today": "šiandien",
       "tomorrow": "rytoj",
       "yesterday": "vakar"
+    },
+    "newTask": "Nauja užduotis",
+    "move": {
+      "title": "Perkelti {plate}?",
+      "finishTitle": "Užbaigti {plate} reisą?",
+      "desc": "Reisas „{trip}“ gaus būseną „{status}“. Vairuotojas matys pakeitimą.",
+      "backDesc": "Tai žingsnis atgal: reisas „{trip}“ grįš į būseną „{status}“. Vairuotojas matys pakeitimą.",
+      "confirm": "Perkelti",
+      "finish": "Užbaigti reisą",
+      "failed": "Nepavyko pakeisti reiso būsenos"
     }
   },
   "truckPanel": {
@@ -770,7 +791,8 @@
         "uploadFailed": "Reisas sukurtas, bet užsakymo failas neišsaugotas",
         "orderFile": "Užsakymas",
         "pickDriverFirst": "Pirmiausia pasirinkite vairuotoją: pastabos bus jo kalba"
-      }
+      },
+      "conditionsLabel": "Sąlygos"
     },
     "stop": {
       "addressPlaceholder": "Įmonės pavadinimas, gatvė, pašto kodas, miestas",
@@ -786,7 +808,10 @@
       "moveUp": "Aukštyn",
       "moveDown": "Žemyn",
       "remove": "Pašalinti",
-      "changeType": "Keisti tipą"
+      "changeType": "Keisti tipą",
+      "parkingNamePlaceholder": "Aikštelės pavadinimas (pvz. Saverne)",
+      "crossingNamePlaceholder": "Keltas / traukinys / tunelis",
+      "endDate": "Pabaigos data (jei per naktį)"
     },
     "documents": {
       "allTrips": "Visi reisai ({count})",

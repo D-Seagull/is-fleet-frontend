@@ -34,6 +34,8 @@ export interface TripFinanceData extends OrderFinance {
 export interface OrderDraft {
   orderNumber: string | null;
   notes: string | null;
+  /** Trip conditions the order states (ADR, TEMPERATURE …). */
+  conditions?: string[];
   stops: OrderDraftStop[];
   finance: OrderFinance;
   warnings: string[];

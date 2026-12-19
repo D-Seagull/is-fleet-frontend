@@ -11,6 +11,8 @@ import {
   Plus,
   PackagePlus,
   PackageMinus,
+  BedDouble,
+  Ship,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,13 @@ import { cn } from "@/lib/utils";
 import type { StopType } from "@/hooks/use-trips";
 import { HourScale, TimeInput24 } from "./time-window";
 import { openExternal } from "@/lib/open-external";
+import {
+  STOP_TYPES,
+  NAME_PRESETS,
+  hasStopName,
+  stopLabel,
+  stopTextClass,
+} from "@/lib/stop-types";
 
 export interface StopRowData {
   type: StopType;
@@ -35,30 +44,35 @@ export interface StopRowData {
   windowDate: string; // "YYYY-MM-DD"
   windowStart: string; // "HH:mm"
   windowEnd: string; // "HH:mm"
+  /** "YYYY-MM-DD" when the window runs overnight (a parking); "" = same day. */
+  windowEndDate?: string;
   /** Read from a transport order and flagged for a look ("fill from order"). */
   review?: { note: string | null; page: number | null } | null;
   /** PDF page of the order this stop came from. */
   page?: number | null;
 }
 
-/** Порядок типів для попапа вставки. */
-export const STOP_TYPES: StopType[] = ["LOADING", "UNLOADING", "WAYPOINT"];
-
-/** i18n-ключі пресетів назв додаткових зупинок (common.waypointPreset.*). */
-export const WAYPOINT_PRESET_KEYS = ["customs", "parking", "fuel"] as const;
+export { STOP_TYPES };
 
 /** Колір за типом стопа (текст). */
-export function stopTypeColor(type: StopType): string {
-  if (type === "LOADING") return "text-emerald-600";
-  if (type === "UNLOADING") return "text-red-500";
-  return "text-amber-600";
-}
+export const stopTypeColor = (type: StopType): string => stopTextClass(type);
 
 /** Іконка кнопки типу в попапі. */
 function typeIcon(type: StopType) {
   if (type === "LOADING") return PackagePlus;
   if (type === "UNLOADING") return PackageMinus;
+  if (type === "PARKING") return BedDouble;
+  if (type === "CROSSING") return Ship;
   return MapPin;
+}
+
+/** The icon of a stop type, as a component (picked outside render). */
+function StopTypeIcon({ type, className }: { type: StopType; className?: string }) {
+  if (type === "LOADING") return <PackagePlus className={className} />;
+  if (type === "UNLOADING") return <PackageMinus className={className} />;
+  if (type === "PARKING") return <BedDouble className={className} />;
+  if (type === "CROSSING") return <Ship className={className} />;
+  return <MapPin className={className} />;
 }
 
 /** Today in the user's local timezone as YYYY-MM-DD (не toISOString — той дає UTC). */
@@ -170,10 +184,8 @@ export function StopRow({
   const tPreset = useTranslations("common.waypointPreset");
   const [typeOpen, setTypeOpen] = useState(false);
   const color = stopTypeColor(value.type);
-  const label =
-    value.type === "WAYPOINT"
-      ? value.name || tStopType("WAYPOINT")
-      : tStopType(value.type);
+  const label = stopLabel(value, (tp) => tStopType(tp));
+  const presets = NAME_PRESETS[value.type] ?? [];
 
   function set(field: keyof StopRowData, val: string) {
     onChange({ ...value, [field]: val });
@@ -192,7 +204,7 @@ export function StopRow({
                 color,
               )}
             >
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <StopTypeIcon type={value.type} className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
                 {index + 1}. {label}
               </span>
@@ -243,16 +255,23 @@ export function StopRow({
         </div>
       </div>
 
-      {/* Назва додаткової зупинки + пресети */}
-      {value.type === "WAYPOINT" && (
+      {/* Назва (кастомс, назва паркінгу, вид переправи) + пресети */}
+      {hasStopName(value.type) && (
         <div className="flex flex-col gap-1.5">
           <Input
-            placeholder={t("namePlaceholder")}
+            placeholder={
+              value.type === "PARKING"
+                ? t("parkingNamePlaceholder")
+                : value.type === "CROSSING"
+                  ? t("crossingNamePlaceholder")
+                  : t("namePlaceholder")
+            }
             value={value.name}
             onChange={(e) => set("name", e.target.value)}
           />
+          {presets.length > 0 && (
           <div className="flex flex-wrap gap-1">
-            {WAYPOINT_PRESET_KEYS.map((key) => (
+            {presets.map((key) => (
               <button
                 key={key}
                 type="button"
@@ -263,6 +282,7 @@ export function StopRow({
               </button>
             ))}
           </div>
+          )}
         </div>
       )}
 
@@ -309,7 +329,7 @@ export function StopRow({
           <ExternalLink className="h-3.5 w-3.5" />
         </Button>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Input
           type="date"
           value={value.windowDate}
@@ -330,6 +350,18 @@ export function StopRow({
           ariaLabel={t("to")}
           className="w-[64px] h-8 text-xs px-2 text-center"
         />
+        {/* A parking runs overnight: the day it ends ("" = the same day). */}
+        {value.type === "PARKING" && (
+          <Input
+            type="date"
+            value={value.windowEndDate ?? ""}
+            min={value.windowDate || undefined}
+            onChange={(e) => set("windowEndDate", e.target.value)}
+            aria-label={t("endDate")}
+            title={t("endDate")}
+            className="w-[132px] h-8 text-xs px-2"
+          />
+        )}
       </div>
       <HourScale
         start={value.windowStart}
