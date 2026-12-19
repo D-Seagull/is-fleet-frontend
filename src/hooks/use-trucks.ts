@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { UNREAD_QUERY_KEY } from "@/hooks/use-unread";
 import type { TripStatus } from "@/hooks/use-trips";
-import { withLastMessageAt } from "@/lib/my-trucks-order";
+import { idleTruckIdForDriver, withLastMessageAt } from "@/lib/my-trucks-order";
 
 export type TruckStatus = "AVAILABLE" | "ON_TRIP" | "REPAIR";
 
@@ -230,7 +230,28 @@ export function bumpMyTruck(
   queryClient.setQueryData<Truck[]>(MY_TRUCKS_QUERY_KEY, (prev) =>
     withLastMessageAt(prev, truckId, at || new Date().toISOString()),
   );
+  // Safety net: a few seconds later the server's order replaces the local
+  // guess (one refetch for a burst of messages).
+  if (reconcileTimer) clearTimeout(reconcileTimer);
+  reconcileTimer = setTimeout(() => {
+    reconcileTimer = null;
+    void queryClient.invalidateQueries({ queryKey: MY_TRUCKS_QUERY_KEY });
+  }, RECONCILE_MS);
 }
+/** A DM with a driver lifts their truck when it has no trip (its chat is that DM). */
+export function bumpMyTruckByDriver(
+  queryClient: ReturnType<typeof useQueryClient>,
+  driverId: string | null | undefined,
+  at?: string | null,
+) {
+  const truckId = idleTruckIdForDriver(
+    queryClient.getQueryData<Truck[]>(MY_TRUCKS_QUERY_KEY),
+    driverId,
+  );
+  if (truckId) bumpMyTruck(queryClient, truckId, at);
+}
+const RECONCILE_MS = 4000;
+let reconcileTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function useMyTrucks() {
   return useQuery<Truck[]>({
