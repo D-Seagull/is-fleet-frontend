@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { NewTripDialog } from "@/components/truck-detail-panel/new-trip-dialog";
 import { PlannerPanel, type PlannerTab } from "@/components/planner/planner-panel";
 import { useAuthStore } from "@/store/auth";
+import { useBoardDrag } from "@/hooks/use-board-drag";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -47,9 +48,6 @@ export default function PlannerPage() {
   const tStatus = useTranslations("common.tripStatus");
   const confirm = useConfirm();
   const moveStatus = useBoardStatusMove(scope);
-  // Drag state: the card in hand and the column under it.
-  const [dragged, setDragged] = useState<BoardTruck | null>(null);
-  const [overCol, setOverCol] = useState<BoardColumn | null>(null);
   // The new-task form, opened for one truck (drop on Planned / "+ task").
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
   // The side panel of a card (chat / task / day plan), by truck id so it
@@ -108,6 +106,12 @@ export default function PlannerPage() {
     );
   }
 
+  // Drag a card to another column (pointer-based; see useBoardDrag).
+  const { dragged, overCol, onPointerDown } = useBoardDrag<BoardTruck, BoardColumn>({
+    canDrop: (truck, col) => !!boardMove(truck.column, col),
+    onDrop: (truck, col) => void drop(truck, col),
+  });
+
   function open(truck: BoardTruck, tab: PlannerTab = "chat") {
     if (isMobile) router.push(`/trucks/${truck.id}`);
     else setPanel({ truckId: truck.id, tab });
@@ -158,29 +162,14 @@ export default function PlannerPage() {
         </p>
       ) : (
         <div className="flex-1 overflow-auto p-4">
-          <div className="grid min-w-[720px] grid-cols-4 gap-3 items-start">
+          <div className="grid min-h-full min-w-[720px] grid-cols-4 gap-3">
             {BOARD_COLUMNS.map((col) => (
               <section
                 key={col}
                 aria-label={t(`columns.${col}`)}
-                onDragOver={(e) => {
-                  if (!dragged || !boardMove(dragged.column, col)) return;
-                  e.preventDefault(); // allows the drop
-                  e.dataTransfer.dropEffect = "move";
-                  if (overCol !== col) setOverCol(col);
-                }}
-                onDragLeave={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverCol(null);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const truck = dragged;
-                  setDragged(null);
-                  setOverCol(null);
-                  if (truck) void drop(truck, col);
-                }}
+                data-board-column={col}
                 className={cn(
-                  "flex min-h-24 flex-col gap-2.5 rounded-xl bg-muted/70 p-2.5 transition-colors",
+                  "flex min-h-24 flex-col gap-2.5 self-stretch rounded-xl bg-muted/70 p-2.5 transition-colors",
                   dragged && boardMove(dragged.column, col) && "ring-1 ring-dashed ring-primary/40",
                   overCol === col && "bg-primary/10 ring-2 ring-primary/60",
                 )}
@@ -206,15 +195,7 @@ export default function PlannerPage() {
                       onOpen={() => open(truck)}
                       onNewTask={col === "FREE" ? () => setTaskFor(truck) : undefined}
                       onDayPlan={canPlan(truck) ? () => open(truck, "plan") : undefined}
-                      onDragStart={(e) => {
-                        e.dataTransfer.effectAllowed = "move";
-                        e.dataTransfer.setData("text/plain", truck.id);
-                        setDragged(truck);
-                      }}
-                      onDragEnd={() => {
-                        setDragged(null);
-                        setOverCol(null);
-                      }}
+                      onPointerDown={(e) => onPointerDown(truck, e)}
                     />
                   ))
                 )}

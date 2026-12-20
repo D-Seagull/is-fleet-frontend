@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
 import { CalendarCheck, CalendarClock, FileText, MessageSquare, Mic, Plus } from "lucide-react";
-import type { DragEvent } from "react";
+import type { PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import { fullName } from "@/lib/format";
 import { dateFnsLocale } from "@/lib/date-fns-locale";
@@ -49,8 +49,7 @@ export function TruckCard({
   onOpen,
   onNewTask,
   onDayPlan,
-  onDragStart,
-  onDragEnd,
+  onPointerDown,
 }: {
   truck: BoardTruck;
   now: string;
@@ -62,8 +61,8 @@ export function TruckCard({
   onNewTask?: () => void;
   /** Open the day plan (parking, pause, arrival…) — trucks with a driver. */
   onDayPlan?: () => void;
-  onDragStart?: (e: DragEvent<HTMLElement>) => void;
-  onDragEnd?: () => void;
+  /** Starts a drag to another column (pointer-based, see useBoardDrag). */
+  onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
 }) {
   const t = useTranslations("planner");
   const tStatus = useTranslations("common.tripStatus");
@@ -80,21 +79,27 @@ export function TruckCard({
 
   return (
     <div
-      draggable={!!onDragStart}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
+      onPointerDown={onPointerDown}
       className={cn(
         "overflow-hidden rounded-xl border bg-card transition-[border-color,opacity] hover:border-primary/50",
-        onDragStart && "cursor-grab active:cursor-grabbing",
+        onPointerDown && "cursor-grab",
         selected && "border-primary ring-2 ring-primary/15",
         truck.trip?.late && !selected && "border-red-500/50",
         dragging && "opacity-40",
       )}
     >
-    <button
-      type="button"
+    {/* A div, not a <button>: browsers won't start a drag from a button. */}
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onOpen}
-      className="w-full text-left rounded-xl p-3 flex flex-col gap-1.5"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="w-full text-left rounded-xl p-3 flex flex-col gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
         <LicensePlate plate={truck.plate} className="min-w-0" />
@@ -164,9 +169,9 @@ export function TruckCard({
           )}
         </span>
       )}
-    </button>
+    </div>
     {(onNewTask || onDayPlan) && (
-      <div className="@container border-t">
+      <div className="@container border-t" data-no-drag>
       <div className="flex flex-col divide-y @[13rem]:flex-row @[13rem]:divide-x @[13rem]:divide-y-0">
         {onNewTask && (
           <button

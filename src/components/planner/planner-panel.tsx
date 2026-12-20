@@ -114,7 +114,7 @@ export function PlannerPanel({
 
         <TabsContent value="task" className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {trip ? (
-            <TripInfoCard trip={trip} truckId={truck.id} defaultExpanded />
+            <TripInfoCard trip={trip} truckId={truck.id} />
           ) : (
             <div className="flex flex-col items-center gap-3 py-12 text-center">
               <p className="text-sm text-muted-foreground">{t("tabs.noTask")}</p>
