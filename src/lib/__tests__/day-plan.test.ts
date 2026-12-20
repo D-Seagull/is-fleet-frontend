@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import type { TripStop } from "@/hooks/use-trips";
+import {
+  arrivalStops,
+  composeDayPlanMessage,
+  draftFromPlan,
+  emptyDraft,
+  isEmptyDraft,
+  stopOnDate,
+} from "@/lib/day-plan";
+
+const stop = (over: Partial<TripStop>): TripStop => ({
+  id: "s",
+  tripId: "t",
+  type: "UNLOADING",
+  order: 0,
+  name: null,
+  address: null,
+  ref: null,
+  coords: null,
+  windowDate: null,
+  windowStart: null,
+  windowEnd: null,
+  ...over,
+});
+
+const t = (key: string, v?: Record<string, string | number>) =>
+  v ? `${key}(${Object.values(v).join("|")})` : key;
+const typeLabel = (type: string) => `[${type}]`;
+
+describe("day plan", () => {
+  it("knows which stops happen on a day, overnight ones included", () => {
+    expect(stopOnDate({ windowDate: "2026-12-20" }, "2026-12-20")).toBe(true);
+    expect(stopOnDate({ windowDate: "2026-12-20" }, "2026-12-21")).toBe(false);
+    expect(stopOnDate({ windowDate: "2026-12-20", windowEndDate: "2026-12-21" }, "2026-12-21")).toBe(true);
+    expect(stopOnDate({ windowDate: null }, "2026-12-20")).toBe(false);
+  });
+
+  it("offers only real destinations as the arrival stop", () => {
+    const stops = [
+      stop({ id: "a", type: "LOADING" }),
+      stop({ id: "b", type: "PARKING" }),
+      stop({ id: "c", type: "CROSSING" }),
+      stop({ id: "d", type: "UNLOADING" }),
+    ];
+    expect(arrivalStops(stops).map((s) => s.id)).toEqual(["a", "d"]);
+  });
+
+  it("writes only what is filled, with the stop's coords and that day's hours and crossing", () => {
+    const stops = [
+      stop({
+        id: "u",
+        address: "Lyon 69000",
+        coords: "45.7, 4.8",
+        windowDate: "2026-12-21",
+        windowStart: "08:00",
+        windowEnd: "16:00",
+      }),
+      stop({ id: "f", type: "CROSSING", name: "Пором", windowDate: "2026-12-21", windowStart: "06:30" }),
+      stop({ id: "g", type: "CROSSING", name: "Тунель", windowDate: "2026-12-22" }),
+    ];
+    const text = composeDayPlanMessage(
+      {
+        ...emptyDraft(),
+        parkingName: "Saverne",
+        parkingCoords: "48.74, 7.36",
+        parkingGuarded: true,
+        pauseHours: 9,
+        arrivalTime: "08:00",
+        arrivalStopId: "u",
+        ref: "1546574",
+        info: "Бронювання на 7:30",
+      },
+      { date: "2026-12-21", stops, typeLabel, t },
+    );
+    expect(text.split("\n")).toEqual([
+      "header(21.12)",
+      "parking: Saverne (guarded)",
+      "coords: 48.74, 7.36",
+      "pause(9)",
+      "arrivalAt(08:00|[UNLOADING])",
+      "Lyon 69000",
+      "coords: 45.7, 4.8",
+      "hours(08:00–16:00)",
+      "ref(1546574)",
+      "Пором 06:30",
+      "",
+      "Бронювання на 7:30",
+    ]);
+  });
+
+  it("leaves out working hours of another day and an empty plan has nothing", () => {
+    const stops = [stop({ id: "u", windowDate: "2026-12-22", windowStart: "08:00" })];
+    const text = composeDayPlanMessage(
+      { ...emptyDraft(), arrivalTime: "09:00", arrivalStopId: "u" },
+      { date: "2026-12-21", stops, typeLabel, t },
+    );
+    expect(text).not.toContain("hours");
+    expect(isEmptyDraft(emptyDraft())).toBe(true);
+    expect(isEmptyDraft({ ...emptyDraft(), pauseHours: 11 })).toBe(false);
+  });
+
+  it("turns a saved plan back into the form", () => {
+    expect(draftFromPlan(null)).toEqual(emptyDraft());
+    const d = draftFromPlan({
+      id: "p",
+      truckId: "t",
+      date: "2026-12-21",
+      parkingName: "Saverne",
+      parkingAddress: null,
+      parkingCoords: null,
+      parkingGuarded: true,
+      pauseHours: 11,
+      arrivalTime: null,
+      arrivalStopId: null,
+      ref: null,
+      info: null,
+      alarmAt: null,
+      alarmId: null,
+      sentAt: null,
+    });
+    expect(d).toMatchObject({ parkingName: "Saverne", parkingGuarded: true, pauseHours: 11, alarmAt: "" });
+  });
+});

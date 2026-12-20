@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
-import { FileText, MessageSquare, Mic, Plus } from "lucide-react";
+import { CalendarCheck, CalendarClock, FileText, MessageSquare, Mic, Plus } from "lucide-react";
 import type { DragEvent } from "react";
 import { cn } from "@/lib/utils";
 import { fullName } from "@/lib/format";
@@ -48,6 +48,7 @@ export function TruckCard({
   dragging = false,
   onOpen,
   onNewTask,
+  onDayPlan,
   onDragStart,
   onDragEnd,
 }: {
@@ -59,6 +60,8 @@ export function TruckCard({
   onOpen: () => void;
   /** Idle truck: open the new-task form (same as dropping it on Planned). */
   onNewTask?: () => void;
+  /** Open the day plan (parking, pause, arrival…) — trucks with a driver. */
+  onDayPlan?: () => void;
   onDragStart?: (e: DragEvent<HTMLElement>) => void;
   onDragEnd?: () => void;
 }) {
@@ -162,15 +165,37 @@ export function TruckCard({
         </span>
       )}
     </button>
-    {onNewTask && (
-      <button
-        type="button"
-        onClick={onNewTask}
-        className="flex w-full items-center justify-center gap-1 border-t px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/5 rounded-b-xl"
-      >
-        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        {t("newTask")}
-      </button>
+    {(onNewTask || onDayPlan) && (
+      <div className="flex divide-x border-t">
+        {onNewTask && (
+          <button
+            type="button"
+            onClick={onNewTask}
+            className="flex flex-1 items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/5 first:rounded-bl-xl last:rounded-br-xl"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("newTask")}
+          </button>
+        )}
+        {onDayPlan && (
+          <button
+            type="button"
+            onClick={onDayPlan}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium hover:bg-primary/5 first:rounded-bl-xl last:rounded-br-xl",
+              truck.planSent ? "text-emerald-600 dark:text-emerald-400" : "text-primary",
+            )}
+            title={truck.planSent ? t("dayPlan.sentToday") : undefined}
+          >
+            {truck.planSent ? (
+              <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {t("dayPlan.button")}
+          </button>
+        )}
+      </div>
     )}
     </div>
   );

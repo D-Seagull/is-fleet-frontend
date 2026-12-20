@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { useBoardStatusMove, usePlannerBoard } from "@/hooks/use-planner";
 import { useConfirm } from "@/components/confirm-dialog";
 import { NewTripDialog } from "@/components/truck-detail-panel/new-trip-dialog";
+import { DayPlanDialog } from "@/components/planner/day-plan-dialog";
+import { useAuthStore } from "@/store/auth";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -50,6 +52,14 @@ export default function PlannerPage() {
   const [overCol, setOverCol] = useState<BoardColumn | null>(null);
   // The new-task form, opened for one truck (drop on Planned / "+ task").
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
+  // The day plan, opened for one truck.
+  const [planFor, setPlanFor] = useState<BoardTruck | null>(null);
+  const me = useAuthStore((s) => s.user);
+  // A manager plans the trucks they manage; a teamlead / admin any of them
+  // (same rule as the server).
+  const canPlan = (truck: BoardTruck) =>
+    !!truck.driver &&
+    (me?.role === "ADMIN" || me?.role === "TEAMLEAD" || truck.manager?.id === me?.id);
 
   // Unread per truck, as on My Trucks: the live trip's chat, or — no trip —
   // the direct messages with its driver.
@@ -193,6 +203,7 @@ export default function PlannerPage() {
                       dragging={dragged?.id === truck.id}
                       onOpen={() => open(truck)}
                       onNewTask={col === "FREE" ? () => setTaskFor(truck) : undefined}
+                      onDayPlan={canPlan(truck) ? () => setPlanFor(truck) : undefined}
                       onDragStart={(e) => {
                         e.dataTransfer.effectAllowed = "move";
                         e.dataTransfer.setData("text/plain", truck.id);
@@ -220,6 +231,16 @@ export default function PlannerPage() {
           open
           onOpenChange={(v) => !v && setTaskFor(null)}
           onCreated={() => setTaskFor(null)}
+        />
+      )}
+
+      {planFor && board && (
+        <DayPlanDialog
+          key={planFor.id}
+          truck={planFor}
+          today={board.now.slice(0, 10)}
+          open
+          onOpenChange={(v) => !v && setPlanFor(null)}
         />
       )}
 

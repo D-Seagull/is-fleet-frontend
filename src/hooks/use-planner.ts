@@ -5,6 +5,7 @@ import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { columnForStatus, type Board, type BoardScope } from "@/lib/planner";
 import type { TripStatus } from "@/hooks/use-trips";
+import type { DayPlan, SavedParking } from "@/lib/day-plan";
 
 /**
  * Under the "trucks" key on purpose: the app-wide syncs already invalidate
@@ -81,5 +82,94 @@ export function useBoardStatusMove(scope: BoardScope) {
       void queryClient.invalidateQueries({ queryKey: ["trips"] });
       void queryClient.invalidateQueries({ queryKey: ["trips-by-truck"] });
     },
+  });
+}
+
+/** The plan of one truck for one day (null = none yet). */
+export function useDayPlan(truckId: string, date: string) {
+  return useQuery<DayPlan | null>({
+    queryKey: ["day-plan", truckId, date],
+    queryFn: async () => {
+      const res = await api.get("/planner/day-plan", { params: { truckId, date } });
+      return (res.data || null) as DayPlan | null;
+    },
+    enabled: !!truckId && !!date,
+  });
+}
+
+export interface SaveDayPlanPayload {
+  truckId: string;
+  date: string;
+  parkingName: string | null;
+  parkingAddress: string | null;
+  parkingCoords: string | null;
+  parkingGuarded: boolean;
+  pauseHours: number | null;
+  arrivalTime: string | null;
+  arrivalStopId: string | null;
+  ref: string | null;
+  info: string | null;
+  alarmAt: string | null;
+}
+
+export function useSaveDayPlan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: SaveDayPlanPayload) => {
+      const res = await api.put("/planner/day-plan", payload);
+      return res.data as DayPlan;
+    },
+    onSuccess: (plan) => {
+      queryClient.setQueryData(["day-plan", plan.truckId, plan.date], plan);
+    },
+  });
+}
+
+export function useMarkDayPlanSent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...alarm
+    }: {
+      id: string;
+      /** "YYYY-MM-DDTHH:mm" on the driver's clock; null = no alarm. */
+      alarmTime: string | null;
+      alarmTitle: string;
+      alarmNote?: string;
+    }) => {
+      const res = await api.patch(`/planner/day-plan/${id}/sent`, alarm);
+      return res.data as DayPlan;
+    },
+    onSuccess: (plan) => {
+      queryClient.setQueryData(["day-plan", plan.truckId, plan.date], plan);
+      void queryClient.invalidateQueries({ queryKey: ["trucks", "planner"] });
+      void queryClient.invalidateQueries({ queryKey: ["alarms"] });
+    },
+  });
+}
+
+export function useSavedParkings() {
+  return useQuery<SavedParking[]>({
+    queryKey: ["saved-parkings"],
+    queryFn: async () => (await api.get("/planner/parkings")).data,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSaveParking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { name: string; address: string | null; coords: string | null; guarded: boolean }) =>
+      (await api.post("/planner/parkings", p)).data as SavedParking,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["saved-parkings"] }),
+  });
+}
+
+export function useDeleteParking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api.delete(`/planner/parkings/${id}`)).data,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["saved-parkings"] }),
   });
 }

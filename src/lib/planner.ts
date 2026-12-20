@@ -51,9 +51,13 @@ export interface BoardTruck {
     title: string;
     status: TripStatus;
     orderNumber: string | null;
+    /** The trip's manager — the only dispatcher who writes in its chat. */
+    managerId?: string | null;
     nextStop: BoardStop | null;
     late: boolean;
   } | null;
+  /** Today's day plan already went to the driver. */
+  planSent?: boolean;
   /** Open trips waiting behind the current one. */
   queued: number;
   /** Idle truck: where and when it finished its last trip. */
