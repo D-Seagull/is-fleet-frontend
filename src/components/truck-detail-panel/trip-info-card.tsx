@@ -88,11 +88,14 @@ export function TripInfoCard({
   truckId,
   docsCount,
   onDocsClick,
+  defaultExpanded = false,
 }: {
   trip: Trip;
   truckId: string;
   docsCount?: number;
   onDocsClick?: () => void;
+  /** Open with the details shown (the planner's Task tab). */
+  defaultExpanded?: boolean;
 }) {
   const t = useTranslations("truckPanel.trips");
   const tNewTrip = useTranslations("truckPanel.newTrip");
@@ -121,7 +124,7 @@ export function TripInfoCard({
   const canReassign =
     role === "ADMIN" || role === "TEAMLEAD" || role === "MANAGER";
   const [editing, setEditing] = useState(false);
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(!defaultExpanded);
 
   const [editStops, setEditStops] = useState<StopRowData[]>([]);
   const [editTitle, setEditTitle] = useState(trip.title ?? "");

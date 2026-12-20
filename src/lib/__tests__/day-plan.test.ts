@@ -56,7 +56,7 @@ describe("day plan", () => {
         windowStart: "08:00",
         windowEnd: "16:00",
       }),
-      stop({ id: "f", type: "CROSSING", name: "Пором", windowDate: "2026-12-21", windowStart: "06:30" }),
+      stop({ id: "f", type: "CROSSING", name: "Пором", windowDate: "2026-12-21", windowStart: "06:30", ref: "77812" }),
       stop({ id: "g", type: "CROSSING", name: "Тунель", windowDate: "2026-12-22" }),
     ];
     const text = composeDayPlanMessage(
@@ -71,20 +71,15 @@ describe("day plan", () => {
         ref: "1546574",
         info: "Бронювання на 7:30",
       },
-      { date: "2026-12-21", stops, typeLabel, t },
+      { date: "2026-12-21", dayLabel: "пн, 21.12", stops, typeLabel, t },
     );
     expect(text.split("\n")).toEqual([
-      "header(21.12)",
-      "parking: Saverne (guarded)",
-      "coords: 48.74, 7.36",
+      "header(пн, 21.12)",
+      "parking (guarded): Saverne — 48.74, 7.36",
       "pause(9)",
-      "arrivalAt(08:00|[UNLOADING])",
-      "Lyon 69000",
-      "coords: 45.7, 4.8",
-      "hours(08:00–16:00)",
-      "ref(1546574)",
-      "Пором 06:30",
-      "",
+      "arrival(08:00) — [UNLOADING]: Lyon 69000 — 45.7, 4.8",
+      "ref(1546574) · hours(08:00–16:00)",
+      "Пором: 06:30, booking(77812)",
       "Бронювання на 7:30",
     ]);
   });
@@ -93,7 +88,7 @@ describe("day plan", () => {
     const stops = [stop({ id: "u", windowDate: "2026-12-22", windowStart: "08:00" })];
     const text = composeDayPlanMessage(
       { ...emptyDraft(), arrivalTime: "09:00", arrivalStopId: "u" },
-      { date: "2026-12-21", stops, typeLabel, t },
+      { date: "2026-12-21", dayLabel: "пн, 21.12", stops, typeLabel, t },
     );
     expect(text).not.toContain("hours");
     expect(isEmptyDraft(emptyDraft())).toBe(true);

@@ -122,6 +122,23 @@ export interface MessageText {
   (key: string, values?: Record<string, string | number>): string;
 }
 
+/** Working hours of a stop on `date` ("06:00–14:00"), or null. */
+export function hoursOnDate(
+  s: Pick<TripStop, "windowDate" | "windowEndDate" | "windowStart" | "windowEnd">,
+  date: string,
+): string | null {
+  if (!s.windowStart || !stopOnDate(s, date)) return null;
+  return s.windowEnd ? `${s.windowStart}–${s.windowEnd}` : s.windowStart;
+}
+
+/** Crossings (ferry / train / tunnel) of the trip that happen on `date`. */
+export function crossingsOnDate<T extends Pick<TripStop, "type" | "windowDate" | "windowEndDate">>(
+  stops: T[],
+  date: string,
+): T[] {
+  return stops.filter((s) => s.type === "CROSSING" && stopOnDate(s, date));
+}
+
 /**
  * The chat message of a plan. Only what is filled goes in; the arrival stop
  * brings its address, coordinates and working hours of that day; a crossing
@@ -131,24 +148,24 @@ export function composeDayPlanMessage(
   draft: DayPlanDraft,
   ctx: {
     date: string;
+    /** "сб, 20.12" — the day as the dispatcher's locale writes it. */
+    dayLabel: string;
     stops: TripStop[];
     typeLabel: (type: StopType) => string;
     t: MessageText;
   },
 ): string {
   const { t } = ctx;
-  const lines: string[] = [];
-  const [, mm, dd] = ctx.date.split("-");
-  lines.push(t("header", { date: `${dd}.${mm}` }));
+  const lines: string[] = [t("header", { date: ctx.dayLabel })];
+  const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" — ");
 
   const name = draft.parkingName.trim();
   const address = draft.parkingAddress.trim();
   const coords = draft.parkingCoords.trim();
   if (name || address || coords) {
-    const guarded = draft.parkingGuarded ? ` (${t("guarded")})` : "";
-    lines.push(`${t("parking")}: ${name || address}${guarded}`);
-    if (name && address) lines.push(address);
-    if (coords) lines.push(`${t("coords")}: ${coords}`);
+    const head = draft.parkingGuarded ? `${t("parking")} (${t("guarded")})` : t("parking");
+    const place = [name, address].filter(Boolean).join(", ");
+    lines.push(`${head}: ${join(place, coords)}`);
   }
 
   if (draft.pauseHours != null) lines.push(t("pause", { hours: draft.pauseHours }));
@@ -156,33 +173,30 @@ export function composeDayPlanMessage(
   const stop = draft.arrivalStopId
     ? ctx.stops.find((s) => s.id === draft.arrivalStopId)
     : undefined;
-  if (draft.arrivalTime) {
+  if (draft.arrivalTime || stop) {
+    const where = stop ? join(`${stopLabel(stop, ctx.typeLabel)}: ${stop.address ?? ""}`.replace(/: $/, ""), stop.coords) : null;
     lines.push(
-      stop
-        ? t("arrivalAt", { time: draft.arrivalTime, stop: stopLabel(stop, ctx.typeLabel) })
-        : t("arrival", { time: draft.arrivalTime }),
+      draft.arrivalTime
+        ? join(t("arrival", { time: draft.arrivalTime }), where)
+        : (where ?? ""),
     );
-  }
-  if (stop) {
-    if (stop.address) lines.push(stop.address);
-    if (stop.coords) lines.push(`${t("coords")}: ${stop.coords}`);
-    if (stopOnDate(stop, ctx.date) && stop.windowStart) {
-      const hours = stop.windowEnd ? `${stop.windowStart}–${stop.windowEnd}` : stop.windowStart;
-      lines.push(t("hours", { hours }));
-    }
   }
 
   const ref = draft.ref.trim();
-  if (ref) lines.push(t("ref", { ref }));
+  const hours = stop ? hoursOnDate(stop, ctx.date) : null;
+  const refLine = [ref ? t("ref", { ref }) : null, hours ? t("hours", { hours }) : null]
+    .filter(Boolean)
+    .join(" · ");
+  if (refLine) lines.push(refLine);
 
-  for (const c of ctx.stops) {
-    if (c.type !== "CROSSING" || !stopOnDate(c, ctx.date)) continue;
-    const when = c.windowStart ? ` ${c.windowStart}` : "";
-    const where = c.address ? ` — ${c.address}` : "";
-    lines.push(`${stopLabel(c, ctx.typeLabel)}${when}${where}`);
+  for (const c of crossingsOnDate(ctx.stops, ctx.date)) {
+    const details = [c.address, c.windowStart, c.ref ? t("booking", { ref: c.ref }) : null]
+      .filter(Boolean)
+      .join(", ");
+    lines.push(details ? `${stopLabel(c, ctx.typeLabel)}: ${details}` : stopLabel(c, ctx.typeLabel));
   }
 
   const info = draft.info.trim();
-  if (info) lines.push("", info);
+  if (info) lines.push(info);
   return lines.join("\n");
 }

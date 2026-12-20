@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useBoardStatusMove, usePlannerBoard } from "@/hooks/use-planner";
 import { useConfirm } from "@/components/confirm-dialog";
 import { NewTripDialog } from "@/components/truck-detail-panel/new-trip-dialog";
-import { DayPlanDialog } from "@/components/planner/day-plan-dialog";
+import { PlannerPanel, type PlannerTab } from "@/components/planner/planner-panel";
 import { useAuthStore } from "@/store/auth";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
@@ -52,8 +52,10 @@ export default function PlannerPage() {
   const [overCol, setOverCol] = useState<BoardColumn | null>(null);
   // The new-task form, opened for one truck (drop on Planned / "+ task").
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
-  // The day plan, opened for one truck.
-  const [planFor, setPlanFor] = useState<BoardTruck | null>(null);
+  // The side panel of a card (chat / task / day plan), by truck id so it
+  // follows the live board.
+  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab } | null>(null);
+  const panelTruck = panel ? board?.trucks.find((x) => x.id === panel.truckId) ?? null : null;
   const me = useAuthStore((s) => s.user);
   // A manager plans the trucks they manage; a teamlead / admin any of them
   // (same rule as the server).
@@ -106,9 +108,9 @@ export default function PlannerPage() {
     );
   }
 
-  function open(truck: BoardTruck) {
+  function open(truck: BoardTruck, tab: PlannerTab = "chat") {
     if (isMobile) router.push(`/trucks/${truck.id}`);
-    else setOpenId(truck.id);
+    else setPanel({ truckId: truck.id, tab });
   }
 
   return (
@@ -199,11 +201,11 @@ export default function PlannerPage() {
                       truck={truck}
                       now={board!.now}
                       unread={unreadOf(truck)}
-                      selected={truck.id === openId}
+                      selected={truck.id === panel?.truckId || truck.id === openId}
                       dragging={dragged?.id === truck.id}
                       onOpen={() => open(truck)}
                       onNewTask={col === "FREE" ? () => setTaskFor(truck) : undefined}
-                      onDayPlan={canPlan(truck) ? () => setPlanFor(truck) : undefined}
+                      onDayPlan={canPlan(truck) ? () => open(truck, "plan") : undefined}
                       onDragStart={(e) => {
                         e.dataTransfer.effectAllowed = "move";
                         e.dataTransfer.setData("text/plain", truck.id);
@@ -234,15 +236,24 @@ export default function PlannerPage() {
         />
       )}
 
-      {planFor && board && (
-        <DayPlanDialog
-          key={planFor.id}
-          truck={planFor}
-          today={board.now.slice(0, 10)}
-          open
-          onOpenChange={(v) => !v && setPlanFor(null)}
-        />
-      )}
+      <Sheet open={!!panelTruck} onOpenChange={(v) => !v && setPanel(null)}>
+        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(580px,92vw)]">
+          <SheetTitle className="sr-only">{t("truckPanel")}</SheetTitle>
+          {panelTruck && board && (
+            <PlannerPanel
+              key={`${panelTruck.id}:${panel!.tab}`}
+              truck={panelTruck}
+              today={board.now.slice(0, 10)}
+              initialTab={panel!.tab}
+              onNewTask={() => setTaskFor(panelTruck)}
+              onOpenTruck={() => {
+                setPanel(null);
+                setOpenId(panelTruck.id);
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={!!openId} onOpenChange={(v) => !v && setOpenId(null)}>
         <SheetContent side="right" className="w-full p-0 sm:max-w-[min(760px,90vw)]">
