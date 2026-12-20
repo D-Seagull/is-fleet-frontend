@@ -62,6 +62,7 @@ export function TruckCard({
   unread,
   selected,
   dragging = false,
+  dropTarget = false,
   onOpen,
   onNewTask,
   onDayPlan,
@@ -75,6 +76,8 @@ export function TruckCard({
   unread: number;
   selected: boolean;
   dragging?: boolean;
+  /** A dragged card is over this one: dropping moves its trip here. */
+  dropTarget?: boolean;
   onOpen: () => void;
   /** Idle truck: open the new-task form (same as dropping it on Planned). */
   onNewTask?: () => void;
@@ -109,6 +112,7 @@ export function TruckCard({
   return (
     <div
       onPointerDown={onPointerDown}
+      data-board-truck={truck.id}
       className={cn(
         "relative overflow-hidden rounded-xl border bg-card shadow-sm transition-[border-color,opacity,box-shadow] hover:border-primary/50 hover:shadow-md",
         onPointerDown && "cursor-grab",
@@ -117,6 +121,7 @@ export function TruckCard({
         idleRepair && REPAIR_ROW_CLASS,
         idle && !selected && "border-amber-500/60 bg-amber-50 dark:bg-amber-950/30",
         dragging && "opacity-40",
+        dropTarget && "border-primary bg-primary/5 ring-2 ring-primary/60",
       )}
     >
     {accent && (

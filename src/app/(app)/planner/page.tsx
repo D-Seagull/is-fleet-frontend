@@ -19,6 +19,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { PageSearch } from "@/components/page-search";
 import { TruckCard } from "@/components/planner/truck-card";
 import { CalendarView } from "@/components/planner/calendar-view";
+import { ReassignTruckDialog } from "@/components/truck-detail-panel/reassign-truck-dialog";
 import { TruckDetailPanel } from "@/components/truck-detail-panel";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -45,6 +46,9 @@ const COLUMN_BG: Record<BoardColumn, string> = {
   UNLOADING: "bg-purple-500/[0.07]",
   SCHEDULED: "bg-emerald-500/[0.08]",
 };
+
+/** Where a dragged card can land: a column, or another truck ("truck:<id>"). */
+type DropTarget = BoardColumn | `truck:${string}`;
 
 /** Board or calendar, remembered on this device. */
 const VIEW_KEY = "planner.view";
@@ -81,6 +85,9 @@ export default function PlannerPage() {
   const setScheduled = useSetScheduled(scope);
   // The new-task form, opened for one truck (drop on Planned / "+ task").
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
+  // A card dropped on another truck: move its trip there (the trip keeps
+  // its status; the reassign dialog handles a busy target).
+  const [reassign, setReassign] = useState<{ from: BoardTruck; to: BoardTruck } | null>(null);
   // The side panel of a card (chat / task / day plan), by truck id so it
   // follows the live board.
   const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string } | null>(null);
@@ -164,10 +171,25 @@ export default function PlannerPage() {
       !!truck.trip && STATUS_ORDER.indexOf(status) < STATUS_ORDER.indexOf(truck.trip.status),
     );
 
-  // Drag a card to another column (pointer-based; see useBoardDrag).
-  const { dragged, overCol, onPointerDown } = useBoardDrag<BoardTruck, BoardColumn>({
-    canDrop: (truck, col) => !!boardMove(truck, col),
-    onDrop: (truck, col) => void drop(truck, col),
+  // Drag a card to another column, or onto another truck to move its trip
+  // there (pointer-based; see useBoardDrag).
+  const truckById = (id: string) => board?.trucks.find((x) => x.id === id) ?? null;
+  const { dragged, overCol, onPointerDown } = useBoardDrag<BoardTruck, DropTarget>({
+    canDrop: (truck, target) => {
+      if (target.startsWith("truck:")) {
+        const to = truckById(target.slice(6));
+        return !!truck.trip && !!to && to.id !== truck.id && !!to.driver;
+      }
+      return !!boardMove(truck, target as BoardColumn);
+    },
+    onDrop: (truck, target) => {
+      if (target.startsWith("truck:")) {
+        const to = truckById(target.slice(6));
+        if (to) setReassign({ from: truck, to });
+        return;
+      }
+      void drop(truck, target as BoardColumn);
+    },
   });
 
   function open(truck: BoardTruck, tab: PlannerTab = "chat", date?: string) {
@@ -284,6 +306,7 @@ export default function PlannerPage() {
                       unread={unreadOf(truck)}
                       selected={truck.id === panel?.truckId || truck.id === openId}
                       dragging={dragged?.id === truck.id}
+                      dropTarget={overCol === `truck:${truck.id}`}
                       onOpen={() => open(truck)}
                       onNewTask={!truck.trip ? () => setTaskFor(truck) : undefined}
                       onDayPlan={canPlan(truck) ? () => open(truck, "plan") : undefined}
@@ -296,6 +319,20 @@ export default function PlannerPage() {
             ))}
           </div>
         </div>
+      )}
+
+      {reassign?.from.trip && (
+        <ReassignTruckDialog
+          key={`${reassign.from.id}:${reassign.to.id}`}
+          trip={{
+            id: reassign.from.trip.id,
+            title: reassign.from.trip.title,
+            truck: { id: reassign.from.id, plate: reassign.from.plate },
+          }}
+          initialTarget={{ id: reassign.to.id, plate: reassign.to.plate }}
+          open
+          onOpenChange={(v) => !v && setReassign(null)}
+        />
       )}
 
       {taskFor && (

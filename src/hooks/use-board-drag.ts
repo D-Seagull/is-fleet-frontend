@@ -5,8 +5,9 @@ import type { PointerEvent as ReactPointerEvent } from "react";
  * Drag a board card to another column with pointer events — not the HTML5
  * drag and drop, which browsers won't start from a button, WebViews handle
  * their own way, and which never fires from a touchpad "tap-drag" in some
- * setups. A copy of the card follows the pointer; columns are found under
- * the pointer by `data-board-column`.
+ * setups. A copy of the card follows the pointer; targets are found under
+ * the pointer: another card (`data-board-truck` → "truck:<id>") before the
+ * column it sits in (`data-board-column`).
  *
  * Mouse and pen only: on touch the board scrolls instead.
  */
@@ -44,7 +45,11 @@ export function useBoardDrag<T, C extends string>({
     let over: C | null = null;
 
     const columnAt = (x: number, y: number): C | null => {
-      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-board-column]");
+      const under = document.elementFromPoint(x, y);
+      const cardId = under?.closest<HTMLElement>("[data-board-truck]")?.dataset.boardTruck;
+      const onCard = cardId ? (`truck:${cardId}` as C) : null;
+      if (onCard && handlers.current.canDrop(item, onCard)) return onCard;
+      const el = under?.closest<HTMLElement>("[data-board-column]");
       const col = (el?.dataset.boardColumn ?? null) as C | null;
       return col && handlers.current.canDrop(item, col) ? col : null;
     };
