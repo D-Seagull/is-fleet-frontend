@@ -730,7 +730,17 @@
       "truck": "Вантажівка",
       "noTask": "Машина вільна — завдання ще немає."
     },
-    "statusHistory": "Історія статусів"
+    "statusHistory": "Історія статусів",
+    "flow": {
+      "ASSIGNED": "Призначено",
+      "ACCEPTED": "Прийнято",
+      "TO_LOADING": "На завантаження",
+      "AT_LOADING": "На завантаженні",
+      "LOADED": "Завантажено",
+      "TO_UNLOADING": "На розвантаження",
+      "AT_UNLOADING": "На розвантаженні",
+      "DELIVERED": "Доставлено"
+    }
   },
   "truckPanel": {
     "tabs": {

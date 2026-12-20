@@ -730,7 +730,17 @@
       "truck": "Truck",
       "noTask": "The truck is free — no task yet."
     },
-    "statusHistory": "Status history"
+    "statusHistory": "Status history",
+    "flow": {
+      "ASSIGNED": "Assigned",
+      "ACCEPTED": "Accepted",
+      "TO_LOADING": "To loading",
+      "AT_LOADING": "At loading",
+      "LOADED": "Loaded",
+      "TO_UNLOADING": "To unloading",
+      "AT_UNLOADING": "At unloading",
+      "DELIVERED": "Delivered"
+    }
   },
   "truckPanel": {
     "tabs": {

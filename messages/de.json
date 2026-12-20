@@ -730,7 +730,17 @@
       "truck": "Lkw",
       "noTask": "Der Lkw ist frei — noch kein Auftrag."
     },
-    "statusHistory": "Statusverlauf"
+    "statusHistory": "Statusverlauf",
+    "flow": {
+      "ASSIGNED": "Zugewiesen",
+      "ACCEPTED": "Angenommen",
+      "TO_LOADING": "Zur Beladung",
+      "AT_LOADING": "An der Beladung",
+      "LOADED": "Beladen",
+      "TO_UNLOADING": "Zur Entladung",
+      "AT_UNLOADING": "An der Entladung",
+      "DELIVERED": "Zugestellt"
+    }
   },
   "truckPanel": {
     "tabs": {

@@ -730,7 +730,17 @@
       "truck": "Vilkikas",
       "noTask": "Vilkikas laisvas — užduoties dar nėra."
     },
-    "statusHistory": "Būsenų istorija"
+    "statusHistory": "Būsenų istorija",
+    "flow": {
+      "ASSIGNED": "Priskirta",
+      "ACCEPTED": "Priimta",
+      "TO_LOADING": "Į pakrovimą",
+      "AT_LOADING": "Pakrovime",
+      "LOADED": "Pakrauta",
+      "TO_UNLOADING": "Į iškrovimą",
+      "AT_UNLOADING": "Iškrovime",
+      "DELIVERED": "Pristatyta"
+    }
   },
   "truckPanel": {
     "tabs": {

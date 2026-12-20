@@ -730,7 +730,17 @@
       "truck": "Грузовик",
       "noTask": "Машина свободна — задания ещё нет."
     },
-    "statusHistory": "История статусов"
+    "statusHistory": "История статусов",
+    "flow": {
+      "ASSIGNED": "Назначено",
+      "ACCEPTED": "Принято",
+      "TO_LOADING": "На загрузку",
+      "AT_LOADING": "На загрузке",
+      "LOADED": "Загружено",
+      "TO_UNLOADING": "На разгрузку",
+      "AT_UNLOADING": "На разгрузке",
+      "DELIVERED": "Доставлено"
+    }
   },
   "truckPanel": {
     "tabs": {

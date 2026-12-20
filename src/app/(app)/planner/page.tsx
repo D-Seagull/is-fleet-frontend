@@ -245,7 +245,7 @@ export default function PlannerPage() {
       )}
 
       <Sheet open={!!panelTruck} onOpenChange={(v) => !v && setPanel(null)}>
-        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(580px,92vw)]">
+        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(700px,94vw)]">
           <SheetTitle className="sr-only">{t("truckPanel")}</SheetTitle>
           {panelTruck && board && (
             <PlannerPanel

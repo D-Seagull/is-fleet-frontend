@@ -730,7 +730,17 @@
       "truck": "Ciężarówka",
       "noTask": "Auto jest wolne — brak zadania."
     },
-    "statusHistory": "Historia statusów"
+    "statusHistory": "Historia statusów",
+    "flow": {
+      "ASSIGNED": "Przydzielono",
+      "ACCEPTED": "Przyjęto",
+      "TO_LOADING": "Na załadunek",
+      "AT_LOADING": "Na załadunku",
+      "LOADED": "Załadowano",
+      "TO_UNLOADING": "Na rozładunek",
+      "AT_UNLOADING": "Na rozładunku",
+      "DELIVERED": "Dostarczono"
+    }
   },
   "truckPanel": {
     "tabs": {

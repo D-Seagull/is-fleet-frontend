@@ -4,7 +4,7 @@ import {
   boardMove,
   columnForStatus,
   loadedAfter,
-  statusSteps,
+  flowSteps,
   groupBoard,
   matchesBoardTruck,
   relativeDay,
@@ -114,15 +114,19 @@ describe("planner board", () => {
     expect(loadedAfter("ACCEPTED", true)).toBe(false);
   });
 
-  it("builds the status strip: what happened, then what is ahead", () => {
-    const ev = (to: TripStatus) => ({ to, at: "2026-12-20T10:00:00Z", actorName: null, actorRole: null });
-    const fresh = statusSteps({ createdAt: "2026-12-20T08:00:00Z", events: [] });
-    expect(fresh.done.map((s) => s.status)).toEqual(["ASSIGNED"]);
-    expect(fresh.ahead.map((s) => s.status)).toEqual(["ACCEPTED", "ON_WAY", "ON_SITE", "LOADED", "DELIVERED"]);
-    const toUnload = statusSteps({ createdAt: "x", events: [ev("ON_WAY"), ev("LOADED"), ev("ON_WAY")] });
-    expect(toUnload.done.map((s) => s.status)).toEqual(["ASSIGNED", "ON_WAY", "LOADED", "ON_WAY"]);
-    expect(toUnload.ahead.map((s) => s.status)).toEqual(["DELIVERED"]);
-    const restarted = statusSteps({ createdAt: "x", events: [ev("LOADED"), ev("ACCEPTED")] });
-    expect(restarted.ahead[0].status).toBe("ON_WAY");
+  it("puts the order's way on fixed steps from the start", () => {
+    const ev = (to: TripStatus, at = "t") => ({ to, at });
+    const state = (r: ReturnType<typeof flowSteps>) => r.map((s) => s.state[0]).join("");
+    const fresh = flowSteps({ createdAt: "c", events: [] });
+    expect(state(fresh)).toBe("caaaaaaa");
+    expect(fresh[0].at).toBe("c");
+    // after loading, "on the road" is the road to unloading
+    const r = flowSteps({ createdAt: "c", events: [ev("ON_WAY", "1"), ev("LOADED", "2"), ev("ON_WAY", "3")] });
+    expect(state(r)).toBe("dddddcaa");
+    expect(r.map((s) => s.at)).toEqual(["c", null, "1", null, "2", "3", null, null]);
+    // a step back clears what came after it
+    const back = flowSteps({ createdAt: "c", events: [ev("ON_WAY"), ev("LOADED"), ev("ACCEPTED", "9")] });
+    expect(state(back)).toBe("dcaaaaaa");
+    expect(back[4].at).toBeNull();
   });
 });

@@ -231,36 +231,60 @@ export function windowText(stop: Pick<BoardStop, "windowStart" | "windowEnd">): 
   return stop.windowStart ?? stop.windowEnd ?? "";
 }
 
-/** One step of the status strip: a status the trip went through, or one ahead. */
-export interface StatusStep {
-  status: TripStatus;
-  /** When it happened (null = still ahead). */
-  at: string | null;
-  actorName?: string | null;
-  actorRole?: string | null;
+/** The fixed way of an order, start to finish (the side status rail). */
+export const FLOW_STEPS = [
+  "ASSIGNED",
+  "ACCEPTED",
+  "TO_LOADING",
+  "AT_LOADING",
+  "LOADED",
+  "TO_UNLOADING",
+  "AT_UNLOADING",
+  "DELIVERED",
+] as const;
+export type FlowStep = (typeof FLOW_STEPS)[number];
+
+/** Where a status puts the trip on the way (ON_WAY / ON_SITE depend on the load). */
+function flowIndex(status: TripStatus, loaded: boolean): number {
+  switch (status) {
+    case "ASSIGNED":
+      return 0;
+    case "ACCEPTED":
+      return 1;
+    case "ON_WAY":
+      return loaded ? 5 : 2;
+    case "ON_SITE":
+      return loaded ? 6 : 3;
+    case "LOADED":
+      return 4;
+    case "DELIVERED":
+      return 7;
+  }
 }
 
-const FLOW: TripStatus[] = ["ASSIGNED", "ACCEPTED", "ON_WAY", "ON_SITE", "LOADED", "DELIVERED"];
-
 /**
- * The status strip of a trip: every status it went through (from creation,
- * in the order they happened — going back shows too), then the usual steps
- * still ahead. After loading, the road and the arrival lead to delivery.
+ * The order's steps from the start: each one passed (with when it was
+ * reached — none if it was skipped), the current one, the rest ahead. A step
+ * back clears the times after it, so the rail shows the run as it is now.
  */
-export function statusSteps(history: {
+export function flowSteps(history: {
   createdAt: string;
-  events: { to: TripStatus; at: string; actorName: string | null; actorRole: string | null }[];
-}): { done: StatusStep[]; ahead: StatusStep[] } {
-  const done: StatusStep[] = [{ status: "ASSIGNED", at: history.createdAt }];
+  events: { to: TripStatus; at: string }[];
+}): { step: FlowStep; state: "done" | "current" | "ahead"; at: string | null }[] {
+  const at: (string | null)[] = FLOW_STEPS.map(() => null);
+  at[0] = history.createdAt;
+  let current = 0;
   let loaded = false;
   for (const e of history.events) {
-    done.push({ status: e.to, at: e.at, actorName: e.actorName, actorRole: e.actorRole });
     loaded = loadedAfter(e.to, loaded);
+    const i = flowIndex(e.to, loaded);
+    for (let j = i + 1; j < at.length; j++) at[j] = null;
+    at[i] = e.at;
+    current = i;
   }
-  const current = done[done.length - 1].status;
-  const rest =
-    loaded && current !== "LOADED" && current !== "DELIVERED"
-      ? (["DELIVERED"] as TripStatus[])
-      : FLOW.slice(FLOW.indexOf(current) + 1);
-  return { done, ahead: rest.map((status) => ({ status, at: null })) };
+  return FLOW_STEPS.map((step, i) => ({
+    step,
+    state: i < current ? "done" : i === current ? "current" : "ahead",
+    at: i <= current ? at[i] : null,
+  }));
 }
