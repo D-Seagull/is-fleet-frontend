@@ -68,7 +68,7 @@ export function StatusRail({ tripId }: { tripId: string }) {
                 s.state === "ahead"
                   ? "border-[1.5px] border-muted-foreground/40 bg-background text-muted-foreground/70 [--c:var(--background)]"
                   : cn(TONE[s.step], "bg-[var(--c)] text-white"),
-                s.state === "current" && "ring-4 ring-primary/20",
+                s.state === "current" && "status-pulse",
               )}
             >
               <FlowIcon step={s.step} className="h-[22px] w-[22px]" />

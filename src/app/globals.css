@@ -283,3 +283,23 @@
     ),
     url("/chat-bg.png");
 }
+
+/* Planner status rail: the current step's circle pulses in its own colour
+   (`--c`). Still for people who ask for less motion. */
+@keyframes status-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--c) 0%, transparent);
+  }
+}
+.status-pulse {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .status-pulse {
+    animation: status-pulse 1.8s ease-out infinite;
+  }
+}
