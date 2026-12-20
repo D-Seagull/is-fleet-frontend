@@ -729,7 +729,8 @@
       "task": "Task",
       "truck": "Truck",
       "noTask": "The truck is free — no task yet."
-    }
+    },
+    "statusHistory": "Status history"
   },
   "truckPanel": {
     "tabs": {

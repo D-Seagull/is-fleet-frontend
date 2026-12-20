@@ -201,3 +201,23 @@ export function useSetScheduled(scope: BoardScope) {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["trucks", "planner"] }),
   });
 }
+
+export interface TripHistory {
+  createdAt: string;
+  events: {
+    from: TripStatus | null;
+    to: TripStatus;
+    at: string;
+    actorName: string | null;
+    actorRole: string | null;
+  }[];
+}
+
+/** A trip's status history (the panel's status strip). Refreshes with the board. */
+export function useTripHistory(tripId: string | null | undefined) {
+  return useQuery<TripHistory>({
+    queryKey: ["trucks", "planner", "history", tripId],
+    queryFn: async () => (await api.get(`/planner/trips/${tripId}/history`)).data,
+    enabled: !!tripId,
+  });
+}

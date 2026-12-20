@@ -729,7 +729,8 @@
       "task": "Zadanie",
       "truck": "Ciężarówka",
       "noTask": "Auto jest wolne — brak zadania."
-    }
+    },
+    "statusHistory": "Historia statusów"
   },
   "truckPanel": {
     "tabs": {

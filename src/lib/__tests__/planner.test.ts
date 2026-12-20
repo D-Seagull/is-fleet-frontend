@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { TripStatus } from "@/hooks/use-trips";
 import {
   boardMove,
   columnForStatus,
   loadedAfter,
+  statusSteps,
   groupBoard,
   matchesBoardTruck,
   relativeDay,
@@ -110,5 +112,17 @@ describe("planner board", () => {
     expect(loadedAfter("LOADED")).toBe(true);
     expect(loadedAfter("ON_WAY", true)).toBe(true);
     expect(loadedAfter("ACCEPTED", true)).toBe(false);
+  });
+
+  it("builds the status strip: what happened, then what is ahead", () => {
+    const ev = (to: TripStatus) => ({ to, at: "2026-12-20T10:00:00Z", actorName: null, actorRole: null });
+    const fresh = statusSteps({ createdAt: "2026-12-20T08:00:00Z", events: [] });
+    expect(fresh.done.map((s) => s.status)).toEqual(["ASSIGNED"]);
+    expect(fresh.ahead.map((s) => s.status)).toEqual(["ACCEPTED", "ON_WAY", "ON_SITE", "LOADED", "DELIVERED"]);
+    const toUnload = statusSteps({ createdAt: "x", events: [ev("ON_WAY"), ev("LOADED"), ev("ON_WAY")] });
+    expect(toUnload.done.map((s) => s.status)).toEqual(["ASSIGNED", "ON_WAY", "LOADED", "ON_WAY"]);
+    expect(toUnload.ahead.map((s) => s.status)).toEqual(["DELIVERED"]);
+    const restarted = statusSteps({ createdAt: "x", events: [ev("LOADED"), ev("ACCEPTED")] });
+    expect(restarted.ahead[0].status).toBe("ON_WAY");
   });
 });

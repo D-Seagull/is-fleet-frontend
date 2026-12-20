@@ -9,6 +9,7 @@ import { LicensePlate } from "@/components/license-plate";
 import { ChatTab } from "@/components/truck-detail-panel/chat-tab";
 import { TripInfoCard } from "@/components/truck-detail-panel/trip-info-card";
 import { DayPlanTab } from "@/components/planner/day-plan-tab";
+import { StatusStrip } from "@/components/planner/status-strip";
 import { useTripsByTruck } from "@/hooks/use-trips";
 import { useAuthStore } from "@/store/auth";
 import { fullName } from "@/lib/format";
@@ -73,6 +74,7 @@ export function PlannerPanel({
           {truck.trip ? `${tStatus(truck.trip.status)} · ${truck.trip.title}` : t("columns.FREE")}
         </span>
       </div>
+      {truck.trip && <StatusStrip tripId={truck.trip.id} />}
 
       <Tabs
         value={tab}

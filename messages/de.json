@@ -729,7 +729,8 @@
       "task": "Auftrag",
       "truck": "Lkw",
       "noTask": "Der Lkw ist frei — noch kein Auftrag."
-    }
+    },
+    "statusHistory": "Statusverlauf"
   },
   "truckPanel": {
     "tabs": {

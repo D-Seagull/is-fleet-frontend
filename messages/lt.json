@@ -729,7 +729,8 @@
       "task": "Užduotis",
       "truck": "Vilkikas",
       "noTask": "Vilkikas laisvas — užduoties dar nėra."
-    }
+    },
+    "statusHistory": "Būsenų istorija"
   },
   "truckPanel": {
     "tabs": {

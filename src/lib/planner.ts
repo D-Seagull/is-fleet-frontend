@@ -230,3 +230,37 @@ export function windowText(stop: Pick<BoardStop, "windowStart" | "windowEnd">): 
   if (stop.windowStart && stop.windowEnd) return `${stop.windowStart}–${stop.windowEnd}`;
   return stop.windowStart ?? stop.windowEnd ?? "";
 }
+
+/** One step of the status strip: a status the trip went through, or one ahead. */
+export interface StatusStep {
+  status: TripStatus;
+  /** When it happened (null = still ahead). */
+  at: string | null;
+  actorName?: string | null;
+  actorRole?: string | null;
+}
+
+const FLOW: TripStatus[] = ["ASSIGNED", "ACCEPTED", "ON_WAY", "ON_SITE", "LOADED", "DELIVERED"];
+
+/**
+ * The status strip of a trip: every status it went through (from creation,
+ * in the order they happened — going back shows too), then the usual steps
+ * still ahead. After loading, the road and the arrival lead to delivery.
+ */
+export function statusSteps(history: {
+  createdAt: string;
+  events: { to: TripStatus; at: string; actorName: string | null; actorRole: string | null }[];
+}): { done: StatusStep[]; ahead: StatusStep[] } {
+  const done: StatusStep[] = [{ status: "ASSIGNED", at: history.createdAt }];
+  let loaded = false;
+  for (const e of history.events) {
+    done.push({ status: e.to, at: e.at, actorName: e.actorName, actorRole: e.actorRole });
+    loaded = loadedAfter(e.to, loaded);
+  }
+  const current = done[done.length - 1].status;
+  const rest =
+    loaded && current !== "LOADED" && current !== "DELIVERED"
+      ? (["DELIVERED"] as TripStatus[])
+      : FLOW.slice(FLOW.indexOf(current) + 1);
+  return { done, ahead: rest.map((status) => ({ status, at: null })) };
+}
