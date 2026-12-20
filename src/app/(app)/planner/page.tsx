@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { SquareKanban, Loader2 } from "lucide-react";
+import { Loader2, CalendarDays, Columns3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBoardStatusMove, usePlannerBoard, useSetScheduled } from "@/hooks/use-planner";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -18,12 +18,14 @@ import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { useSidebar } from "@/components/ui/sidebar";
 import { PageSearch } from "@/components/page-search";
 import { TruckCard } from "@/components/planner/truck-card";
+import { CalendarView } from "@/components/planner/calendar-view";
 import { TruckDetailPanel } from "@/components/truck-detail-panel";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   BOARD_COLUMNS,
   boardMove,
   groupBoard,
+  matchesBoardTruck,
   type BoardColumn,
   type BoardScope,
   type BoardTruck,
@@ -44,11 +46,30 @@ const COLUMN_BG: Record<BoardColumn, string> = {
   SCHEDULED: "bg-emerald-500/[0.08]",
 };
 
+/** Board or calendar, remembered on this device. */
+const VIEW_KEY = "planner.view";
+type PlannerView = "board" | "calendar";
+const readView = (): PlannerView => (localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "board");
+const subscribeView = (cb: () => void) => {
+  window.addEventListener(VIEW_KEY, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(VIEW_KEY, cb);
+    window.removeEventListener("storage", cb);
+  };
+};
+const pickView = (v: PlannerView) => {
+  localStorage.setItem(VIEW_KEY, v);
+  window.dispatchEvent(new Event(VIEW_KEY));
+};
+
 export default function PlannerPage() {
   const t = useTranslations("planner");
   const router = useRouter();
   const { isMobile } = useSidebar();
   const [scope, setScope] = useState<BoardScope>("my");
+  // Board or calendar, remembered on this device.
+  const view = useSyncExternalStore(subscribeView, readView, () => "board" as const);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const { data: board, isLoading } = usePlannerBoard(scope);
@@ -62,7 +83,7 @@ export default function PlannerPage() {
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
   // The side panel of a card (chat / task / day plan), by truck id so it
   // follows the live board.
-  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab } | null>(null);
+  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string } | null>(null);
   const panelTruck = panel ? board?.trucks.find((x) => x.id === panel.truckId) ?? null : null;
   const me = useAuthStore((s) => s.user);
   // A manager plans the trucks they manage; a teamlead / admin any of them
@@ -149,18 +170,41 @@ export default function PlannerPage() {
     onDrop: (truck, col) => void drop(truck, col),
   });
 
-  function open(truck: BoardTruck, tab: PlannerTab = "chat") {
+  function open(truck: BoardTruck, tab: PlannerTab = "chat", date?: string) {
     if (isMobile) router.push(`/trucks/${truck.id}`);
-    else setPanel({ truckId: truck.id, tab });
+    else setPanel({ truckId: truck.id, tab, date });
   }
+
+  const calendarTrucks = useMemo(
+    () => (board?.trucks ?? []).filter((x) => matchesBoardTruck(x, query)),
+    [board, query],
+  );
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3 shrink-0">
-        <h1 className="flex items-center gap-2 font-semibold">
-          <SquareKanban className="h-4 w-4" />
-          {t("title")}
-        </h1>
+        {/* The sidebar already names the page: the title is for screen readers only. */}
+        <h1 className="sr-only">{t("title")}</h1>
+        <div role="group" aria-label={t("view.label")} className="flex rounded-lg border bg-muted p-0.5">
+          {(["board", "calendar"] as const).map((v) => {
+            const Icon = v === "board" ? Columns3 : CalendarDays;
+            return (
+              <button
+                key={v}
+                type="button"
+                onClick={() => pickView(v)}
+                aria-pressed={view === v}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors",
+                  view === v ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {t(`view.${v}`)}
+              </button>
+            );
+          })}
+        </div>
         <div
           role="group"
           aria-label={t("scopeLabel")}
@@ -197,6 +241,15 @@ export default function PlannerPage() {
         <p className="px-4 py-10 text-center text-sm text-muted-foreground">
           {t(scope === "my" ? "emptyMy" : "emptyAll")}
         </p>
+      ) : view === "calendar" ? (
+        <CalendarView
+          trucks={calendarTrucks}
+          scope={scope}
+          today={board!.now.slice(0, 10)}
+          canPlan={canPlan}
+          onOpenPlan={(truck, date) => open(truck, "plan", date)}
+          onOpenTask={(truck) => open(truck, "task")}
+        />
       ) : (
         <div className="flex-1 overflow-auto p-4">
           <div className="grid min-h-full min-w-[900px] grid-cols-5 gap-3">
@@ -262,9 +315,10 @@ export default function PlannerPage() {
           <SheetTitle className="sr-only">{t("truckPanel")}</SheetTitle>
           {panelTruck && board && (
             <PlannerPanel
-              key={`${panelTruck.id}:${panel!.tab}`}
+              key={`${panelTruck.id}:${panel!.tab}:${panel!.date ?? ""}`}
               truck={panelTruck}
               today={board.now.slice(0, 10)}
+              date={panel!.date}
               initialTab={panel!.tab}
               onNewTask={() => setTaskFor(panelTruck)}
               onOpenTruck={() => {

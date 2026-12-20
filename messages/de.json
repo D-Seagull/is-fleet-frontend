@@ -742,7 +742,36 @@
     },
     "changeStatus": "Status ändern",
     "idleFor": "Steht {hours} Std.",
-    "idleForDays": "Steht {days} T."
+    "idleForDays": "Steht {days} T.",
+    "view": {
+      "label": "Ansicht",
+      "board": "Board",
+      "calendar": "Kalender"
+    },
+    "calendar": {
+      "prev": "Vorige Woche",
+      "next": "Nächste Woche",
+      "today": "Heute",
+      "span": "Tage",
+      "days": "{count} Tage",
+      "todayMark": "heute",
+      "queued": "in Warteschlange",
+      "transit": "Transit",
+      "planSent": "Plan",
+      "planDraft": "Entwurf",
+      "planAdd": "Plan",
+      "stop": {
+        "L": "B",
+        "M": "Z",
+        "U": "E"
+      },
+      "legend": {
+        "loading": "Beladung",
+        "customs": "Zoll / Zwischenstopp",
+        "unloading": "Entladung"
+      },
+      "toQueueEnd": "Bis Ende der Warteschlange"
+    }
   },
   "truckPanel": {
     "tabs": {

@@ -6,6 +6,7 @@ import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { columnForStatus, loadedAfter, type Board, type BoardScope } from "@/lib/planner";
 import type { TripStatus } from "@/hooks/use-trips";
 import type { DayPlan, SavedParking } from "@/lib/day-plan";
+import type { CalendarData } from "@/lib/planner-calendar";
 
 /**
  * Under the "trucks" key on purpose: the app-wide syncs already invalidate
@@ -44,6 +45,23 @@ export function usePlannerBoard(scope: BoardScope) {
   }, [unreadAt, dmAt, queryClient]);
 
   return query;
+}
+
+/**
+ * The calendar plan: trips and day plans of `days` days from `from`. Under
+ * ["trucks", "planner"] too, so trip changes and sent plans refresh it.
+ */
+/** `days` null = up to the end of the week of the queue's last day (server decides). */
+export function usePlannerCalendar(scope: BoardScope, from: string, days: number | null, enabled = true) {
+  return useQuery<CalendarData>({
+    queryKey: ["trucks", "planner", "calendar", scope, from, days],
+    queryFn: async () => {
+      const res = await api.get("/planner/calendar", { params: { scope, from, ...(days && { days }) } });
+      return res.data;
+    },
+    enabled,
+    placeholderData: (prev) => prev,
+  });
 }
 
 /**
@@ -124,6 +142,8 @@ export function useSaveDayPlan() {
     },
     onSuccess: (plan) => {
       queryClient.setQueryData(["day-plan", plan.truckId, plan.date], plan);
+      // The calendar shows which days have a plan.
+      void queryClient.invalidateQueries({ queryKey: ["trucks", "planner", "calendar"] });
     },
   });
 }

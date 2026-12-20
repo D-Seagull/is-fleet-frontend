@@ -742,7 +742,36 @@
     },
     "changeStatus": "Изменить статус",
     "idleFor": "Стоит {hours} ч",
-    "idleForDays": "Стоит {days} дн"
+    "idleForDays": "Стоит {days} дн",
+    "view": {
+      "label": "Вид",
+      "board": "Доска",
+      "calendar": "Календарь"
+    },
+    "calendar": {
+      "prev": "Предыдущая неделя",
+      "next": "Следующая неделя",
+      "today": "Сегодня",
+      "span": "Сколько дней",
+      "days": "{count} дней",
+      "todayMark": "сегодня",
+      "queued": "в очереди",
+      "transit": "транзит",
+      "planSent": "план",
+      "planDraft": "черновик",
+      "planAdd": "план",
+      "stop": {
+        "L": "З",
+        "M": "Т",
+        "U": "Р"
+      },
+      "legend": {
+        "loading": "загрузка",
+        "customs": "таможня / промежуточная",
+        "unloading": "разгрузка"
+      },
+      "toQueueEnd": "До конца очереди"
+    }
   },
   "truckPanel": {
     "tabs": {

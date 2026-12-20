@@ -25,12 +25,15 @@ export type PlannerTab = "chat" | "task" | "plan";
 export function PlannerPanel({
   truck,
   today,
+  date,
   initialTab,
   onNewTask,
   onOpenTruck,
 }: {
   truck: BoardTruck;
   today: string;
+  /** The day the "План на день" tab opens on (the calendar's cell). */
+  date?: string;
   initialTab?: PlannerTab;
   /** Idle truck: open the new-task form. */
   onNewTask: () => void;
@@ -148,7 +151,7 @@ export function PlannerPanel({
             className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 pt-3"
           >
             {canPlan && (
-              <DayPlanTab truck={truck} today={today} stops={stops} />
+              <DayPlanTab truck={truck} today={today} initialDate={date} stops={stops} />
             )}
           </TabsContent>
         </Tabs>

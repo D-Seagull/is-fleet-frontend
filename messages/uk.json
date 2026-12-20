@@ -742,7 +742,36 @@
     },
     "changeStatus": "Змінити статус",
     "idleFor": "Стоїть {hours} год",
-    "idleForDays": "Стоїть {days} дн"
+    "idleForDays": "Стоїть {days} дн",
+    "view": {
+      "label": "Вигляд",
+      "board": "Дошка",
+      "calendar": "Календар"
+    },
+    "calendar": {
+      "prev": "Попередній тиждень",
+      "next": "Наступний тиждень",
+      "today": "Сьогодні",
+      "span": "Скільки днів",
+      "days": "{count} днів",
+      "todayMark": "сьогодні",
+      "queued": "у черзі",
+      "transit": "транзит",
+      "planSent": "план",
+      "planDraft": "чернетка",
+      "planAdd": "план",
+      "stop": {
+        "L": "З",
+        "M": "М",
+        "U": "Р"
+      },
+      "legend": {
+        "loading": "завантаження",
+        "customs": "митниця / проміжна",
+        "unloading": "розвантаження"
+      },
+      "toQueueEnd": "До кінця черги"
+    }
   },
   "truckPanel": {
     "tabs": {

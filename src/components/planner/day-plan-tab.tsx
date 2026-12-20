@@ -70,37 +70,44 @@ function Caption({ children, htmlFor }: { children: React.ReactNode; htmlFor?: s
 export function DayPlanTab({
   truck,
   today,
+  initialDate,
   stops,
 }: {
   truck: BoardTruck;
   /** "YYYY-MM-DD", the board's wall clock. */
   today: string;
+  /** Open on this day (a calendar cell) instead of today. */
+  initialDate?: string;
   /** Stops of the truck's current trip, in order. */
   stops: TripStop[];
 }) {
   const t = useTranslations("planner.dayPlan");
   const locale = dateFnsLocale(useLocale());
   // After 18:00 the dispatcher usually plans tomorrow — but today stays first.
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(initialDate ?? today);
+  // Today and the next two days, plus the calendar's day when it's another.
+  const pills = [0, 1, 2].map((n) => addDays(today, n));
+  if (initialDate && !pills.includes(initialDate)) {
+    pills.push(initialDate);
+    pills.sort();
+  }
   const { data: plan, isLoading } = useDayPlan(truck.id, date);
 
-  const pill = (n: number) => {
-    const d = addDays(today, n);
-    const day = format(parseISO(d), "EEEEEE d", { locale });
-    if (n === 0) return `${t("today")}, ${day}`;
-    if (n === 1) return `${t("tomorrow")}, ${day}`;
+  const pill = (d: string) => {
+    const day = format(parseISO(d), pills.length > 3 ? "EEEEEE d.MM" : "EEEEEE d", { locale });
+    if (d === today) return `${t("today")}, ${day}`;
+    if (d === addDays(today, 1)) return `${t("tomorrow")}, ${day}`;
     return day.charAt(0).toUpperCase() + day.slice(1);
   };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-1.5" role="group" aria-label={t("date")}>
-        {[0, 1, 2].map((n) => {
-          const d = addDays(today, n);
+        {pills.map((d) => {
           const on = date === d;
           return (
             <button
-              key={n}
+              key={d}
               type="button"
               aria-pressed={on}
               onClick={() => setDate(d)}
@@ -109,7 +116,7 @@ export function DayPlanTab({
                 on ? "border-primary bg-primary font-semibold text-primary-foreground" : "hover:bg-accent",
               )}
             >
-              {pill(n)}
+              {pill(d)}
             </button>
           );
         })}

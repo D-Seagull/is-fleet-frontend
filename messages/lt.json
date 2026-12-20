@@ -742,7 +742,36 @@
     },
     "changeStatus": "Keisti būseną",
     "idleFor": "Stovi {hours} val.",
-    "idleForDays": "Stovi {days} d."
+    "idleForDays": "Stovi {days} d.",
+    "view": {
+      "label": "Vaizdas",
+      "board": "Lenta",
+      "calendar": "Kalendorius"
+    },
+    "calendar": {
+      "prev": "Ankstesnė savaitė",
+      "next": "Kita savaitė",
+      "today": "Šiandien",
+      "span": "Kiek dienų",
+      "days": "{count} d.",
+      "todayMark": "šiandien",
+      "queued": "eilėje",
+      "transit": "tranzitas",
+      "planSent": "planas",
+      "planDraft": "juodraštis",
+      "planAdd": "planas",
+      "stop": {
+        "L": "P",
+        "M": "M",
+        "U": "I"
+      },
+      "legend": {
+        "loading": "pakrovimas",
+        "customs": "muitinė / tarpinis",
+        "unloading": "iškrovimas"
+      },
+      "toQueueEnd": "Iki eilės pabaigos"
+    }
   },
   "truckPanel": {
     "tabs": {

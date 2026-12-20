@@ -243,7 +243,7 @@ export const FLOW_STEPS = [
 export type FlowStep = (typeof FLOW_STEPS)[number];
 
 /** Where a status puts the trip on the way (ON_WAY / ON_SITE depend on the load). */
-function flowIndex(status: TripStatus, loaded: boolean): number {
+export function flowIndex(status: TripStatus, loaded: boolean): number {
   switch (status) {
     case "ASSIGNED":
       return 0;

@@ -742,7 +742,36 @@
     },
     "changeStatus": "Zmień status",
     "idleFor": "Stoi {hours} h",
-    "idleForDays": "Stoi {days} dni"
+    "idleForDays": "Stoi {days} dni",
+    "view": {
+      "label": "Widok",
+      "board": "Tablica",
+      "calendar": "Kalendarz"
+    },
+    "calendar": {
+      "prev": "Poprzedni tydzień",
+      "next": "Następny tydzień",
+      "today": "Dziś",
+      "span": "Ile dni",
+      "days": "{count} dni",
+      "todayMark": "dziś",
+      "queued": "w kolejce",
+      "transit": "tranzyt",
+      "planSent": "plan",
+      "planDraft": "szkic",
+      "planAdd": "plan",
+      "stop": {
+        "L": "Z",
+        "M": "C",
+        "U": "R"
+      },
+      "legend": {
+        "loading": "załadunek",
+        "customs": "odprawa / punkt pośredni",
+        "unloading": "rozładunek"
+      },
+      "toQueueEnd": "Do końca kolejki"
+    }
   },
   "truckPanel": {
     "tabs": {
