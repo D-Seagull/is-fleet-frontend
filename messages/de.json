@@ -647,7 +647,8 @@
       "FREE": "Frei",
       "LOADING": "Beladung",
       "UNLOADING": "Entladung",
-      "PLANNED": "Geplant"
+      "QUEUED": "In Warteschlange",
+      "SCHEDULED": "Geplant"
     },
     "day": {
       "today": "heute",
@@ -662,7 +663,8 @@
       "backDesc": "Das ist ein Schritt zurück: Die Fahrt „{trip}“ geht zurück auf „{status}“. Der Fahrer sieht die Änderung.",
       "confirm": "Verschieben",
       "finish": "Fahrt abschließen",
-      "failed": "Status der Fahrt konnte nicht geändert werden"
+      "failed": "Status der Fahrt konnte nicht geändert werden",
+      "scheduleFailed": "Karte konnte nicht verschoben werden"
     },
     "dayPlan": {
       "button": "Tagesplan",

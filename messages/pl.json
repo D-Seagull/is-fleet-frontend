@@ -647,7 +647,8 @@
       "FREE": "Wolny",
       "LOADING": "Załadunek",
       "UNLOADING": "Rozładunek",
-      "PLANNED": "Zaplanowany"
+      "QUEUED": "W kolejce",
+      "SCHEDULED": "Zaplanowane"
     },
     "day": {
       "today": "dziś",
@@ -662,7 +663,8 @@
       "backDesc": "To krok wstecz: trasa „{trip}” wróci do statusu „{status}”. Kierowca zobaczy zmianę.",
       "confirm": "Przenieś",
       "finish": "Zakończ trasę",
-      "failed": "Nie udało się zmienić statusu trasy"
+      "failed": "Nie udało się zmienić statusu trasy",
+      "scheduleFailed": "Nie udało się przenieść karty"
     },
     "dayPlan": {
       "button": "Plan dnia",

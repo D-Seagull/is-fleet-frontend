@@ -52,7 +52,7 @@ describe("planner board", () => {
     const g = groupBoard(trucks, "", unread);
     expect(g.LOADING.map((t) => t.id)).toEqual(["Z", "C", "A", "B"]);
     expect(g.FREE.map((t) => t.id)).toEqual(["F"]);
-    expect(g.PLANNED).toEqual([]);
+    expect(g.QUEUED).toEqual([]);
   });
 
   it("names today / tomorrow / yesterday from the board clock", () => {
@@ -70,13 +70,34 @@ describe("planner board", () => {
   });
 
   it("maps a drop between columns to a status or the new-task form", () => {
-    expect(boardMove("FREE", "PLANNED")).toEqual({ kind: "newTask" });
-    expect(boardMove("FREE", "LOADING")).toBeNull();
-    expect(boardMove("PLANNED", "PLANNED")).toBeNull();
-    expect(boardMove("PLANNED", "LOADING")).toEqual({ kind: "status", status: "ON_WAY", backward: false });
-    expect(boardMove("LOADING", "UNLOADING")).toEqual({ kind: "status", status: "LOADED", backward: false });
-    expect(boardMove("UNLOADING", "FREE")).toEqual({ kind: "status", status: "DELIVERED", backward: false });
-    expect(boardMove("UNLOADING", "LOADING")).toEqual({ kind: "status", status: "ON_SITE", backward: true });
-    expect(boardMove("LOADING", "PLANNED")).toEqual({ kind: "status", status: "ACCEPTED", backward: true });
+    const at = (column: BoardTruck["column"], scheduled = false) => ({ column, scheduled });
+    expect(boardMove(at("FREE"), "QUEUED")).toEqual({ kind: "newTask" });
+    expect(boardMove(at("FREE"), "LOADING")).toBeNull();
+    expect(boardMove(at("QUEUED"), "QUEUED")).toBeNull();
+    expect(boardMove(at("QUEUED"), "LOADING")).toEqual({ kind: "status", status: "ON_WAY", backward: false });
+    expect(boardMove(at("LOADING"), "UNLOADING")).toEqual({ kind: "status", status: "LOADED", backward: false });
+    expect(boardMove(at("UNLOADING"), "FREE")).toEqual({ kind: "status", status: "DELIVERED", backward: false });
+    expect(boardMove(at("UNLOADING"), "LOADING")).toEqual({ kind: "status", status: "ON_SITE", backward: true });
+    expect(boardMove(at("LOADING"), "QUEUED")).toEqual({ kind: "status", status: "ACCEPTED", backward: true });
+  });
+
+  it("puts a truck in and out of Запланована without touching its trip", () => {
+    expect(boardMove({ column: "LOADING" }, "SCHEDULED")).toEqual({ kind: "schedule" });
+    expect(boardMove({ column: "FREE" }, "SCHEDULED")).toEqual({ kind: "schedule" });
+    expect(boardMove({ column: "LOADING", scheduled: true }, "SCHEDULED")).toBeNull();
+    expect(boardMove({ column: "LOADING", scheduled: true }, "LOADING")).toEqual({ kind: "unschedule" });
+    expect(boardMove({ column: "LOADING", scheduled: true }, "UNLOADING")).toEqual({
+      kind: "status",
+      status: "LOADED",
+      backward: false,
+      unschedule: true,
+    });
+    expect(boardMove({ column: "FREE", scheduled: true }, "LOADING")).toBeNull();
+  });
+
+  it("shows a planned truck in Запланована, whatever its trip", () => {
+    const cols = groupBoard([truck("a", { column: "LOADING", scheduled: true }), truck("b", { column: "LOADING" })], "");
+    expect(cols.SCHEDULED.map((t) => t.id)).toEqual(["a"]);
+    expect(cols.LOADING.map((t) => t.id)).toEqual(["b"]);
   });
 });

@@ -70,7 +70,7 @@ export function PlannerPanel({
           </span>
         </div>
         <span className="truncate text-xs text-muted-foreground">
-          {truck.trip ? `${tStatus(truck.trip.status)} · ${truck.trip.title}` : tStatus("NONE")}
+          {truck.trip ? `${tStatus(truck.trip.status)} · ${truck.trip.title}` : t("columns.FREE")}
         </span>
       </div>
 

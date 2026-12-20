@@ -4,10 +4,21 @@ import type { TripStatus, StopType } from "@/hooks/use-trips";
  * The dispatcher board (GET /planner/board). The column is decided by the
  * server from the truck's current trip; the client only groups and filters.
  */
-export type BoardColumn = "FREE" | "LOADING" | "UNLOADING" | "PLANNED";
+/** The column a truck's current trip status puts it in (the server's `column`). */
+export type StatusColumn = "FREE" | "LOADING" | "UNLOADING" | "QUEUED";
+/**
+ * Board columns. SCHEDULED ("Запланована") is not a trip status: the truck
+ * has its instructions and needs no attention — it lands there when its day
+ * plan goes out, or by hand.
+ */
+export type BoardColumn = StatusColumn | "SCHEDULED";
 
-/** Left to right. Planned trips sit last — they haven't started yet. */
-export const BOARD_COLUMNS: BoardColumn[] = ["FREE", "LOADING", "UNLOADING", "PLANNED"];
+/** Left to right: free, at work, queued trips not started yet, then planned. */
+export const BOARD_COLUMNS: BoardColumn[] = ["FREE", "LOADING", "UNLOADING", "QUEUED", "SCHEDULED"];
+
+/** The column a card is shown in. */
+export const displayColumn = (t: Pick<BoardTruck, "column" | "scheduled">): BoardColumn =>
+  t.scheduled ? "SCHEDULED" : t.column;
 
 export type BoardScope = "my" | "all";
 
@@ -35,7 +46,10 @@ export interface BoardMessage {
 export interface BoardTruck {
   id: string;
   plate: string;
-  column: BoardColumn;
+  /** Column of the current trip's status (where it goes when not planned). */
+  column: StatusColumn;
+  /** In "Запланована": its day plan went out, or a dispatcher put it there. */
+  scheduled?: boolean;
   manager: { id: string; firstName: string; lastName: string | null } | null;
   driver: {
     id: string;
@@ -101,10 +115,11 @@ export function groupBoard(
     FREE: [],
     LOADING: [],
     UNLOADING: [],
-    PLANNED: [],
+    QUEUED: [],
+    SCHEDULED: [],
   };
   for (const t of trucks) {
-    if (matchesBoardTruck(t, query)) out[t.column].push(t);
+    if (matchesBoardTruck(t, query)) out[displayColumn(t)].push(t);
   }
   for (const col of BOARD_COLUMNS) {
     out[col].sort(
@@ -138,34 +153,38 @@ export function relativeDay(
 }
 
 /** Same rule as the server's boardColumn (planner-board.ts), for optimistic moves. */
-export function columnForStatus(status: TripStatus | null | undefined): BoardColumn {
+export function columnForStatus(status: TripStatus | null | undefined): StatusColumn {
   if (status === "ON_WAY" || status === "ON_SITE") return "LOADING";
   if (status === "LOADED") return "UNLOADING";
-  if (status === "ASSIGNED" || status === "ACCEPTED") return "PLANNED";
+  if (status === "ASSIGNED" || status === "ACCEPTED") return "QUEUED";
   return "FREE";
 }
 
 /** What dropping a card on another column does. */
 export type BoardMove =
-  | { kind: "status"; status: TripStatus; backward: boolean }
-  | { kind: "newTask" }
+  | { kind: "status"; status: TripStatus; backward: boolean; unschedule?: boolean }
+  | { kind: "newTask"; unschedule?: boolean }
+  | { kind: "schedule" }
+  | { kind: "unschedule" }
   | null;
 
-const COLUMN_ORDER: Record<BoardColumn, number> = { PLANNED: 0, LOADING: 1, UNLOADING: 2, FREE: 3 };
+type StatusMove = Extract<BoardMove, { kind: "status" | "newTask" }> | null;
+
+const COLUMN_ORDER: Record<StatusColumn, number> = { QUEUED: 0, LOADING: 1, UNLOADING: 2, FREE: 3 };
 
 /**
- * Dragging a card from one column to another:
- *   Free → Planned            opens the new-task form (no trip yet);
+ * Between status columns:
+ *   Free → Queued              opens the new-task form (no trip yet);
  *   any trip column → Loading  ON_WAY (back from Unloading: ON_SITE);
  *   → Unloading               LOADED;
  *   → Free                    DELIVERED (finishes the current trip);
- *   → Planned                 ACCEPTED (back to "not set off yet").
+ *   → Queued                  ACCEPTED (back to "not set off yet").
  * Free → Loading / Unloading has no trip to move: not allowed (null).
  * `backward` = against the flow, the UI asks a second, sharper question.
  */
-export function boardMove(from: BoardColumn, to: BoardColumn): BoardMove {
+function statusMove(from: StatusColumn, to: StatusColumn): StatusMove {
   if (from === to) return null;
-  if (from === "FREE") return to === "PLANNED" ? { kind: "newTask" } : null;
+  if (from === "FREE") return to === "QUEUED" ? { kind: "newTask" } : null;
   const backward = COLUMN_ORDER[to] < COLUMN_ORDER[from];
   switch (to) {
     case "LOADING":
@@ -174,9 +193,26 @@ export function boardMove(from: BoardColumn, to: BoardColumn): BoardMove {
       return { kind: "status", status: "LOADED", backward };
     case "FREE":
       return { kind: "status", status: "DELIVERED", backward: false };
-    case "PLANNED":
+    case "QUEUED":
       return { kind: "status", status: "ACCEPTED", backward: true };
   }
+}
+
+/**
+ * Dropping a card on a column. Into "Запланована": the truck is marked
+ * planned (no status change). Out of it: back to its own status column just
+ * takes the mark off; another status column also moves the trip.
+ */
+export function boardMove(
+  truck: Pick<BoardTruck, "column" | "scheduled">,
+  to: BoardColumn,
+): BoardMove {
+  if (displayColumn(truck) === to) return null;
+  if (to === "SCHEDULED") return { kind: "schedule" };
+  if (!truck.scheduled) return statusMove(truck.column, to);
+  if (to === truck.column) return { kind: "unschedule" };
+  const move = statusMove(truck.column, to);
+  return move && { ...move, unschedule: true };
 }
 
 /** "08:00–10:00", "08:00" or "" from a stop's time window. */

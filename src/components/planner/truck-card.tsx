@@ -109,7 +109,7 @@ export function TruckCard({
             TRIP_STATUS_CLASS[status],
           )}
         >
-          {tStatus(status)}
+          {truck.trip ? tStatus(status) : t("columns.FREE")}
         </span>
       </span>
 
@@ -172,7 +172,7 @@ export function TruckCard({
     </div>
     {(onNewTask || onDayPlan) && (
       <div className="@container border-t" data-no-drag>
-      <div className="flex flex-col divide-y @[13rem]:flex-row @[13rem]:divide-x @[13rem]:divide-y-0">
+      <div className="flex flex-col divide-y @[16rem]:flex-row @[16rem]:divide-x @[16rem]:divide-y-0">
         {onNewTask && (
           <button
             type="button"

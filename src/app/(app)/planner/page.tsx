@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SquareKanban, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useBoardStatusMove, usePlannerBoard } from "@/hooks/use-planner";
+import { useBoardStatusMove, usePlannerBoard, useSetScheduled } from "@/hooks/use-planner";
 import { useConfirm } from "@/components/confirm-dialog";
 import { NewTripDialog } from "@/components/truck-detail-panel/new-trip-dialog";
 import { PlannerPanel, type PlannerTab } from "@/components/planner/planner-panel";
@@ -32,7 +32,8 @@ const COLUMN_DOT: Record<BoardColumn, string> = {
   FREE: "bg-slate-500",
   LOADING: "bg-orange-500",
   UNLOADING: "bg-purple-500",
-  PLANNED: "bg-blue-500",
+  QUEUED: "bg-blue-500",
+  SCHEDULED: "bg-emerald-500",
 };
 
 export default function PlannerPage() {
@@ -48,6 +49,7 @@ export default function PlannerPage() {
   const tStatus = useTranslations("common.tripStatus");
   const confirm = useConfirm();
   const moveStatus = useBoardStatusMove(scope);
+  const setScheduled = useSetScheduled(scope);
   // The new-task form, opened for one truck (drop on Planned / "+ task").
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
   // The side panel of a card (chat / task / day plan), by truck id so it
@@ -80,10 +82,23 @@ export default function PlannerPage() {
   );
 
   /** A card dropped on another column: new task, or a confirmed status change. */
+  const schedule = (truck: BoardTruck, on: boolean) =>
+    setScheduled.mutateAsync({ truckId: truck.id, date: board!.now.slice(0, 10), scheduled: on });
+
   async function drop(truck: BoardTruck, to: BoardColumn) {
-    const move = boardMove(truck.column, to);
+    const move = boardMove(truck, to);
     if (!move) return;
+    // Into / out of "Запланована": a mark only, the trip stays as it is.
+    if (move.kind === "schedule" || move.kind === "unschedule") {
+      try {
+        await schedule(truck, move.kind === "schedule");
+      } catch {
+        toast.error(t("move.scheduleFailed"));
+      }
+      return;
+    }
     if (move.kind === "newTask") {
+      if (move.unschedule) void schedule(truck, false).catch(() => undefined);
       setTaskFor(truck);
       return;
     }
@@ -100,6 +115,7 @@ export default function PlannerPage() {
       destructive: move.backward,
     });
     if (!ok) return;
+    if (move.unschedule) void schedule(truck, false).catch(() => undefined);
     moveStatus.mutate(
       { truckId: truck.id, tripId: truck.trip.id, status: move.status },
       { onError: () => toast.error(t("move.failed")) },
@@ -108,7 +124,7 @@ export default function PlannerPage() {
 
   // Drag a card to another column (pointer-based; see useBoardDrag).
   const { dragged, overCol, onPointerDown } = useBoardDrag<BoardTruck, BoardColumn>({
-    canDrop: (truck, col) => !!boardMove(truck.column, col),
+    canDrop: (truck, col) => !!boardMove(truck, col),
     onDrop: (truck, col) => void drop(truck, col),
   });
 
@@ -162,7 +178,7 @@ export default function PlannerPage() {
         </p>
       ) : (
         <div className="flex-1 overflow-auto p-4">
-          <div className="grid min-h-full min-w-[720px] grid-cols-4 gap-3">
+          <div className="grid min-h-full min-w-[900px] grid-cols-5 gap-3">
             {BOARD_COLUMNS.map((col) => (
               <section
                 key={col}
@@ -170,7 +186,7 @@ export default function PlannerPage() {
                 data-board-column={col}
                 className={cn(
                   "flex min-h-24 flex-col gap-2.5 self-stretch rounded-xl bg-muted/70 p-2.5 transition-colors",
-                  dragged && boardMove(dragged.column, col) && "ring-1 ring-dashed ring-primary/40",
+                  dragged && boardMove(dragged, col) && "ring-1 ring-dashed ring-primary/40",
                   overCol === col && "bg-primary/10 ring-2 ring-primary/60",
                 )}
               >
@@ -193,7 +209,7 @@ export default function PlannerPage() {
                       selected={truck.id === panel?.truckId || truck.id === openId}
                       dragging={dragged?.id === truck.id}
                       onOpen={() => open(truck)}
-                      onNewTask={col === "FREE" ? () => setTaskFor(truck) : undefined}
+                      onNewTask={!truck.trip ? () => setTaskFor(truck) : undefined}
                       onDayPlan={canPlan(truck) ? () => open(truck, "plan") : undefined}
                       onPointerDown={(e) => onPointerDown(truck, e)}
                     />

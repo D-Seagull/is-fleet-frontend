@@ -173,3 +173,28 @@ export function useDeleteParking() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["saved-parkings"] }),
   });
 }
+
+/**
+ * Put a truck in / take it out of the "Запланована" column by hand. The card
+ * moves at once and comes back if the server says no.
+ */
+export function useSetScheduled(scope: BoardScope) {
+  const queryClient = useQueryClient();
+  const key = plannerBoardKey(scope);
+  return useMutation({
+    mutationFn: async (p: { truckId: string; date: string; scheduled: boolean }) =>
+      (await api.put("/planner/scheduled", p)).data,
+    onMutate: async ({ truckId, scheduled }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const prev = queryClient.getQueryData<Board>(key);
+      queryClient.setQueryData<Board>(key, (old) =>
+        old && { ...old, trucks: old.trucks.map((t) => (t.id === truckId ? { ...t, scheduled } : t)) },
+      );
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(key, ctx.prev);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["trucks", "planner"] }),
+  });
+}

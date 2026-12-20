@@ -647,7 +647,8 @@
       "FREE": "Free",
       "LOADING": "Loading",
       "UNLOADING": "Unloading",
-      "PLANNED": "Planned"
+      "QUEUED": "Queued",
+      "SCHEDULED": "Planned"
     },
     "day": {
       "today": "today",
@@ -662,7 +663,8 @@
       "backDesc": "This is a step back: trip \"{trip}\" returns to \"{status}\". The driver will see the change.",
       "confirm": "Move",
       "finish": "Finish trip",
-      "failed": "Could not change the trip status"
+      "failed": "Could not change the trip status",
+      "scheduleFailed": "Could not move the card"
     },
     "dayPlan": {
       "button": "Day plan",
