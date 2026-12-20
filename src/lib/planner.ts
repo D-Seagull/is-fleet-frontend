@@ -67,6 +67,8 @@ export interface BoardTruck {
     orderNumber: string | null;
     /** The trip's manager — the only dispatcher who writes in its chat. */
     managerId?: string | null;
+    /** The load went on in this run: ON_WAY / ON_SITE mean the unloading side. */
+    loaded?: boolean;
     nextStop: BoardStop | null;
     late: boolean;
   } | null;
@@ -153,11 +155,18 @@ export function relativeDay(
 }
 
 /** Same rule as the server's boardColumn (planner-board.ts), for optimistic moves. */
-export function columnForStatus(status: TripStatus | null | undefined): StatusColumn {
-  if (status === "ON_WAY" || status === "ON_SITE") return "LOADING";
+export function columnForStatus(status: TripStatus | null | undefined, loaded = false): StatusColumn {
+  if (status === "ON_WAY" || status === "ON_SITE") return loaded ? "UNLOADING" : "LOADING";
   if (status === "LOADED") return "UNLOADING";
   if (status === "ASSIGNED" || status === "ACCEPTED") return "QUEUED";
   return "FREE";
+}
+
+/** Whether the load is on after a status change (back to queued = starts over). */
+export function loadedAfter(status: TripStatus, before = false): boolean {
+  if (status === "LOADED") return true;
+  if (status === "ASSIGNED" || status === "ACCEPTED") return false;
+  return before;
 }
 
 /** What dropping a card on another column does. */
@@ -175,7 +184,8 @@ const COLUMN_ORDER: Record<StatusColumn, number> = { QUEUED: 0, LOADING: 1, UNLO
 /**
  * Between status columns:
  *   Free → Queued              opens the new-task form (no trip yet);
- *   any trip column → Loading  ON_WAY (back from Unloading: ON_SITE);
+ *   Queued → Loading           ON_WAY (Unloading → Loading: not allowed — the
+ *                              load is on; to start over, drag it to Queued);
  *   → Unloading               LOADED;
  *   → Free                    DELIVERED (finishes the current trip);
  *   → Queued                  ACCEPTED (back to "not set off yet").
@@ -188,7 +198,7 @@ function statusMove(from: StatusColumn, to: StatusColumn): StatusMove {
   const backward = COLUMN_ORDER[to] < COLUMN_ORDER[from];
   switch (to) {
     case "LOADING":
-      return { kind: "status", status: backward ? "ON_SITE" : "ON_WAY", backward };
+      return backward ? null : { kind: "status", status: "ON_WAY", backward };
     case "UNLOADING":
       return { kind: "status", status: "LOADED", backward };
     case "FREE":

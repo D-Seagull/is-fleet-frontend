@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   boardMove,
+  columnForStatus,
+  loadedAfter,
   groupBoard,
   matchesBoardTruck,
   relativeDay,
@@ -77,7 +79,7 @@ describe("planner board", () => {
     expect(boardMove(at("QUEUED"), "LOADING")).toEqual({ kind: "status", status: "ON_WAY", backward: false });
     expect(boardMove(at("LOADING"), "UNLOADING")).toEqual({ kind: "status", status: "LOADED", backward: false });
     expect(boardMove(at("UNLOADING"), "FREE")).toEqual({ kind: "status", status: "DELIVERED", backward: false });
-    expect(boardMove(at("UNLOADING"), "LOADING")).toEqual({ kind: "status", status: "ON_SITE", backward: true });
+    expect(boardMove(at("UNLOADING"), "LOADING")).toBeNull();
     expect(boardMove(at("LOADING"), "QUEUED")).toEqual({ kind: "status", status: "ACCEPTED", backward: true });
   });
 
@@ -99,5 +101,14 @@ describe("planner board", () => {
     const cols = groupBoard([truck("a", { column: "LOADING", scheduled: true }), truck("b", { column: "LOADING" })], "");
     expect(cols.SCHEDULED.map((t) => t.id)).toEqual(["a"]);
     expect(cols.LOADING.map((t) => t.id)).toEqual(["b"]);
+  });
+
+  it("keeps a loaded trip on the unloading side when it is on the road again", () => {
+    expect(columnForStatus("ON_WAY", true)).toBe("UNLOADING");
+    expect(columnForStatus("ON_SITE", true)).toBe("UNLOADING");
+    expect(columnForStatus("ON_WAY")).toBe("LOADING");
+    expect(loadedAfter("LOADED")).toBe(true);
+    expect(loadedAfter("ON_WAY", true)).toBe(true);
+    expect(loadedAfter("ACCEPTED", true)).toBe(false);
   });
 });

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
-import { columnForStatus, type Board, type BoardScope } from "@/lib/planner";
+import { columnForStatus, loadedAfter, type Board, type BoardScope } from "@/lib/planner";
 import type { TripStatus } from "@/hooks/use-trips";
 import type { DayPlan, SavedParking } from "@/lib/day-plan";
 
@@ -67,7 +67,10 @@ export function useBoardStatusMove(scope: BoardScope) {
           ...old,
           trucks: old.trucks.map((t) =>
             t.id === truckId && t.trip
-              ? { ...t, column: columnForStatus(status), trip: { ...t.trip, status } }
+              ? (() => {
+                  const loaded = loadedAfter(status, t.trip.loaded);
+                  return { ...t, column: columnForStatus(status, loaded), trip: { ...t.trip, status, loaded } };
+                })()
               : t,
           ),
         },
