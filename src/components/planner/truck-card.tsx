@@ -84,7 +84,7 @@ export function TruckCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       className={cn(
-        "rounded-xl border bg-card transition-[border-color,opacity] hover:border-primary/50",
+        "overflow-hidden rounded-xl border bg-card transition-[border-color,opacity] hover:border-primary/50",
         onDragStart && "cursor-grab active:cursor-grabbing",
         selected && "border-primary ring-2 ring-primary/15",
         truck.trip?.late && !selected && "border-red-500/50",
@@ -166,12 +166,13 @@ export function TruckCard({
       )}
     </button>
     {(onNewTask || onDayPlan) && (
-      <div className="flex divide-x border-t">
+      <div className="@container border-t">
+      <div className="flex flex-col divide-y @[13rem]:flex-row @[13rem]:divide-x @[13rem]:divide-y-0">
         {onNewTask && (
           <button
             type="button"
             onClick={onNewTask}
-            className="flex flex-1 items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/5 first:rounded-bl-xl last:rounded-br-xl"
+            className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/5"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {t("newTask")}
@@ -182,7 +183,7 @@ export function TruckCard({
             type="button"
             onClick={onDayPlan}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium hover:bg-primary/5 first:rounded-bl-xl last:rounded-br-xl",
+              "flex flex-1 items-center justify-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-medium hover:bg-primary/5",
               truck.planSent ? "text-emerald-600 dark:text-emerald-400" : "text-primary",
             )}
             title={truck.planSent ? t("dayPlan.sentToday") : undefined}
@@ -195,6 +196,7 @@ export function TruckCard({
             {t("dayPlan.button")}
           </button>
         )}
+      </div>
       </div>
     )}
     </div>

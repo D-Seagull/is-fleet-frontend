@@ -343,19 +343,19 @@ function DayPlanForm({
       {/* Planned arrival */}
       <section className="flex flex-col gap-2">
         <Label htmlFor="dp-arrival">{t("arrival")}</Label>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex gap-1.5">
           <Input
             id="dp-arrival"
             type="time"
             value={draft.arrivalTime}
             onChange={(e) => set({ arrivalTime: e.target.value })}
-            className="w-32"
+            className="w-32 shrink-0"
           />
           <select
             value={draft.arrivalStopId ?? ""}
             onChange={(e) => pickStop(e.target.value)}
             aria-label={t("arrivalStop")}
-            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs dark:bg-input/30"
+            className="h-9 w-0 min-w-0 flex-1 truncate rounded-md border border-input bg-transparent px-3 text-sm shadow-xs dark:bg-input/30"
           >
             <option value="">{destinations.length ? t("noStop") : t("noTripStops")}</option>
             {destinations.map((s, i) => (
