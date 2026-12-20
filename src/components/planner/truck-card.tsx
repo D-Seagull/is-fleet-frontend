@@ -41,6 +41,7 @@ function StopLine({ stop, now }: { stop: BoardStop; now: string }) {
 }
 
 export function TruckCard({
+  accent,
   truck,
   now,
   unread,
@@ -51,6 +52,8 @@ export function TruckCard({
   onDayPlan,
   onPointerDown,
 }: {
+  /** Background class of the column's colour, for the stripe on the left. */
+  accent?: string;
   truck: BoardTruck;
   now: string;
   unread: number;
@@ -81,13 +84,14 @@ export function TruckCard({
     <div
       onPointerDown={onPointerDown}
       className={cn(
-        "overflow-hidden rounded-xl border bg-card transition-[border-color,opacity] hover:border-primary/50",
+        "relative overflow-hidden rounded-xl border bg-card shadow-sm transition-[border-color,opacity,box-shadow] hover:border-primary/50 hover:shadow-md",
         onPointerDown && "cursor-grab",
         selected && "border-primary ring-2 ring-primary/15",
         truck.trip?.late && !selected && "border-red-500/50",
         dragging && "opacity-40",
       )}
     >
+    {accent && <span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-1", accent)} />}
     {/* A div, not a <button>: browsers won't start a drag from a button. */}
     <div
       role="button"

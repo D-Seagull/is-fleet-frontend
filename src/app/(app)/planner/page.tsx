@@ -36,6 +36,15 @@ const COLUMN_DOT: Record<BoardColumn, string> = {
   SCHEDULED: "bg-emerald-500",
 };
 
+/** A light tint of the column's colour behind its lane. */
+const COLUMN_BG: Record<BoardColumn, string> = {
+  FREE: "bg-slate-500/[0.07]",
+  LOADING: "bg-orange-500/[0.07]",
+  UNLOADING: "bg-purple-500/[0.07]",
+  QUEUED: "bg-blue-500/[0.07]",
+  SCHEDULED: "bg-emerald-500/[0.08]",
+};
+
 export default function PlannerPage() {
   const t = useTranslations("planner");
   const router = useRouter();
@@ -185,7 +194,8 @@ export default function PlannerPage() {
                 aria-label={t(`columns.${col}`)}
                 data-board-column={col}
                 className={cn(
-                  "flex min-h-24 flex-col gap-2.5 self-stretch rounded-xl bg-muted/70 p-2.5 transition-colors",
+                  "flex min-h-24 flex-col gap-2.5 self-stretch rounded-xl p-2.5 transition-colors",
+                  COLUMN_BG[col],
                   dragged && boardMove(dragged, col) && "ring-1 ring-dashed ring-primary/40",
                   overCol === col && "bg-primary/10 ring-2 ring-primary/60",
                 )}
@@ -202,6 +212,7 @@ export default function PlannerPage() {
                 ) : (
                   columns[col].map((truck) => (
                     <TruckCard
+                      accent={COLUMN_DOT[col]}
                       key={truck.id}
                       truck={truck}
                       now={board!.now}
