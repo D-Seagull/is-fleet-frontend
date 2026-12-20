@@ -647,7 +647,6 @@
       "FREE": "Свободна",
       "LOADING": "Загрузка",
       "UNLOADING": "Разгрузка",
-      "QUEUED": "В очереди",
       "SCHEDULED": "Запланирована"
     },
     "day": {
@@ -740,7 +739,10 @@
       "TO_UNLOADING": "На разгрузку",
       "AT_UNLOADING": "На разгрузке",
       "DELIVERED": "Доставлено"
-    }
+    },
+    "changeStatus": "Изменить статус",
+    "idleFor": "Стоит {hours} ч",
+    "idleForDays": "Стоит {days} дн"
   },
   "truckPanel": {
     "tabs": {
@@ -918,10 +920,10 @@
     "finance": {
       "title": "Финансы",
       "managersOnly": "видят только менеджеры",
-      "freightRate": "Ставка",
+      "freightRate": "Ставка перевозчику",
       "currency": "Валюта",
       "loadedKm": "Км с грузом",
-      "emptyKm": "Км порожнего пробега",
+      "emptyKm": "Км порожние",
       "tolls": "Платные дороги",
       "kmLoaded": "{km} км",
       "kmEmpty": "{km} км порожнего пробега",
@@ -929,7 +931,13 @@
       "none": "Финансы не указаны",
       "add": "Добавить финансы",
       "edit": "Изменить финансы",
-      "saveFailed": "Не удалось сохранить финансы"
+      "saveFailed": "Не удалось сохранить финансы",
+      "salePrice": "Цена продажи клиенту",
+      "saleValue": "продажа {value}",
+      "marginValue": "Маржа: {value} {currency}",
+      "salePriceHint": "Для субподрядчика: что платит клиент — маржа посчитается сама",
+      "margin": "Маржа",
+      "km": "км"
     }
   },
   "account": {

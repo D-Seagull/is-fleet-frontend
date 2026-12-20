@@ -54,7 +54,6 @@ export function PlannerPanel({
     truck.manager?.id === me?.id ||
     trips.some((x) => x.managerId === me?.id && !x.deletedAt);
   const canPlan =
-    !!truck.driver &&
     (me?.role === "ADMIN" ||
       me?.role === "TEAMLEAD" ||
       truck.manager?.id === me?.id);

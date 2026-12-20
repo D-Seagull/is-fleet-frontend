@@ -647,7 +647,6 @@
       "FREE": "Frei",
       "LOADING": "Beladung",
       "UNLOADING": "Entladung",
-      "QUEUED": "In Warteschlange",
       "SCHEDULED": "Geplant"
     },
     "day": {
@@ -740,7 +739,10 @@
       "TO_UNLOADING": "Zur Entladung",
       "AT_UNLOADING": "An der Entladung",
       "DELIVERED": "Zugestellt"
-    }
+    },
+    "changeStatus": "Status ändern",
+    "idleFor": "Steht {hours} Std.",
+    "idleForDays": "Steht {days} T."
   },
   "truckPanel": {
     "tabs": {
@@ -918,10 +920,10 @@
     "finance": {
       "title": "Finanzen",
       "managersOnly": "nur für Disponenten",
-      "freightRate": "Frachtrate",
+      "freightRate": "Frachtführer-Rate",
       "currency": "Währung",
       "loadedKm": "Lastkilometer",
-      "emptyKm": "Leerkilometer",
+      "emptyKm": "Leer-km",
       "tolls": "Maut",
       "kmLoaded": "{km} km",
       "kmEmpty": "{km} km leer",
@@ -929,7 +931,13 @@
       "none": "Keine Finanzangaben",
       "add": "Finanzen hinzufügen",
       "edit": "Finanzen bearbeiten",
-      "saveFailed": "Finanzen konnten nicht gespeichert werden"
+      "saveFailed": "Finanzen konnten nicht gespeichert werden",
+      "salePrice": "Verkaufspreis an Kunden",
+      "saleValue": "Verkauf {value}",
+      "marginValue": "Marge: {value} {currency}",
+      "salePriceHint": "Für Subunternehmer: was der Kunde zahlt — die Marge wird berechnet",
+      "margin": "Marge",
+      "km": "km"
     }
   },
   "account": {

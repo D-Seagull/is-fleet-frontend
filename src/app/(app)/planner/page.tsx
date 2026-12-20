@@ -12,6 +12,7 @@ import { NewTripDialog } from "@/components/truck-detail-panel/new-trip-dialog";
 import { PlannerPanel, type PlannerTab } from "@/components/planner/planner-panel";
 import { useAuthStore } from "@/store/auth";
 import { useBoardDrag } from "@/hooks/use-board-drag";
+import type { TripStatus } from "@/hooks/use-trips";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -32,7 +33,6 @@ const COLUMN_DOT: Record<BoardColumn, string> = {
   FREE: "bg-slate-500",
   LOADING: "bg-orange-500",
   UNLOADING: "bg-purple-500",
-  QUEUED: "bg-blue-500",
   SCHEDULED: "bg-emerald-500",
 };
 
@@ -41,7 +41,6 @@ const COLUMN_BG: Record<BoardColumn, string> = {
   FREE: "bg-slate-500/[0.07]",
   LOADING: "bg-orange-500/[0.07]",
   UNLOADING: "bg-purple-500/[0.07]",
-  QUEUED: "bg-blue-500/[0.07]",
   SCHEDULED: "bg-emerald-500/[0.08]",
 };
 
@@ -69,7 +68,6 @@ export default function PlannerPage() {
   // A manager plans the trucks they manage; a teamlead / admin any of them
   // (same rule as the server).
   const canPlan = (truck: BoardTruck) =>
-    !!truck.driver &&
     (me?.role === "ADMIN" || me?.role === "TEAMLEAD" || truck.manager?.id === me?.id);
 
   // Unread per truck, as on My Trucks: the live trip's chat, or — no trip —
@@ -111,25 +109,39 @@ export default function PlannerPage() {
       setTaskFor(truck);
       return;
     }
+    await changeStatus(truck, move.status, move.backward, move.unschedule);
+  }
+
+  /** Set the current trip's status (drag or the card badge), after asking. */
+  async function changeStatus(truck: BoardTruck, status: TripStatus, backward: boolean, unschedule = false) {
     if (!truck.trip) return;
     const ok = await confirm({
-      title: t(move.status === "DELIVERED" ? "move.finishTitle" : "move.title", {
+      title: t(status === "DELIVERED" ? "move.finishTitle" : "move.title", {
         plate: truck.plate,
       }),
-      description: t(move.backward ? "move.backDesc" : "move.desc", {
+      description: t(backward ? "move.backDesc" : "move.desc", {
         trip: truck.trip.title,
-        status: tStatus(move.status),
+        status: tStatus(status),
       }),
-      confirmText: t(move.status === "DELIVERED" ? "move.finish" : "move.confirm"),
-      destructive: move.backward,
+      confirmText: t(status === "DELIVERED" ? "move.finish" : "move.confirm"),
+      destructive: backward,
     });
     if (!ok) return;
-    if (move.unschedule) void schedule(truck, false).catch(() => undefined);
+    if (unschedule) void schedule(truck, false).catch(() => undefined);
     moveStatus.mutate(
-      { truckId: truck.id, tripId: truck.trip.id, status: move.status },
+      { truckId: truck.id, tripId: truck.trip.id, status },
       { onError: () => toast.error(t("move.failed")) },
     );
   }
+
+  /** The badge menu: back = earlier in the trip's order. */
+  const STATUS_ORDER: TripStatus[] = ["ASSIGNED", "ACCEPTED", "ON_WAY", "ON_SITE", "LOADED", "DELIVERED"];
+  const pickStatus = (truck: BoardTruck, status: TripStatus) =>
+    void changeStatus(
+      truck,
+      status,
+      !!truck.trip && STATUS_ORDER.indexOf(status) < STATUS_ORDER.indexOf(truck.trip.status),
+    );
 
   // Drag a card to another column (pointer-based; see useBoardDrag).
   const { dragged, overCol, onPointerDown } = useBoardDrag<BoardTruck, BoardColumn>({
@@ -223,6 +235,7 @@ export default function PlannerPage() {
                       onNewTask={!truck.trip ? () => setTaskFor(truck) : undefined}
                       onDayPlan={canPlan(truck) ? () => open(truck, "plan") : undefined}
                       onPointerDown={(e) => onPointerDown(truck, e)}
+                      onStatus={(status) => pickStatus(truck, status)}
                     />
                   ))
                 )}

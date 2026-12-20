@@ -647,7 +647,6 @@
       "FREE": "Free",
       "LOADING": "Loading",
       "UNLOADING": "Unloading",
-      "QUEUED": "Queued",
       "SCHEDULED": "Planned"
     },
     "day": {
@@ -740,7 +739,10 @@
       "TO_UNLOADING": "To unloading",
       "AT_UNLOADING": "At unloading",
       "DELIVERED": "Delivered"
-    }
+    },
+    "changeStatus": "Change status",
+    "idleFor": "Idle {hours} h",
+    "idleForDays": "Idle {days} d"
   },
   "truckPanel": {
     "tabs": {
@@ -918,7 +920,7 @@
     "finance": {
       "title": "Finance",
       "managersOnly": "managers only",
-      "freightRate": "Freight rate",
+      "freightRate": "Carrier rate",
       "currency": "Currency",
       "loadedKm": "Loaded km",
       "emptyKm": "Empty km",
@@ -929,7 +931,13 @@
       "none": "No finance entered",
       "add": "Add finance",
       "edit": "Edit finance",
-      "saveFailed": "Could not save the finance"
+      "saveFailed": "Could not save the finance",
+      "salePrice": "Sale price to client",
+      "saleValue": "sale {value}",
+      "marginValue": "Margin: {value} {currency}",
+      "salePriceHint": "For a subcontractor: what the client pays — the margin is worked out",
+      "margin": "Margin",
+      "km": "km"
     }
   },
   "account": {

@@ -5,7 +5,7 @@ import type { TripStatus, StopType } from "@/hooks/use-trips";
  * server from the truck's current trip; the client only groups and filters.
  */
 /** The column a truck's current trip status puts it in (the server's `column`). */
-export type StatusColumn = "FREE" | "LOADING" | "UNLOADING" | "QUEUED";
+export type StatusColumn = "FREE" | "LOADING" | "UNLOADING";
 /**
  * Board columns. SCHEDULED ("Запланована") is not a trip status: the truck
  * has its instructions and needs no attention — it lands there when its day
@@ -13,8 +13,8 @@ export type StatusColumn = "FREE" | "LOADING" | "UNLOADING" | "QUEUED";
  */
 export type BoardColumn = StatusColumn | "SCHEDULED";
 
-/** Left to right: free, at work, queued trips not started yet, then planned. */
-export const BOARD_COLUMNS: BoardColumn[] = ["FREE", "LOADING", "UNLOADING", "QUEUED", "SCHEDULED"];
+/** Left to right: free, loading side (incl. trips not started yet), unloading, then planned. */
+export const BOARD_COLUMNS: BoardColumn[] = ["FREE", "LOADING", "UNLOADING", "SCHEDULED"];
 
 /** The column a card is shown in. */
 export const displayColumn = (t: Pick<BoardTruck, "column" | "scheduled">): BoardColumn =>
@@ -46,6 +46,8 @@ export interface BoardMessage {
 export interface BoardTruck {
   id: string;
   plate: string;
+  /** Marked as under repair (independent of trips). */
+  repair?: boolean;
   /** Column of the current trip's status (where it goes when not planned). */
   column: StatusColumn;
   /** In "Запланована": its day plan went out, or a dispatcher put it there. */
@@ -117,7 +119,6 @@ export function groupBoard(
     FREE: [],
     LOADING: [],
     UNLOADING: [],
-    QUEUED: [],
     SCHEDULED: [],
   };
   for (const t of trucks) {
@@ -158,7 +159,7 @@ export function relativeDay(
 export function columnForStatus(status: TripStatus | null | undefined, loaded = false): StatusColumn {
   if (status === "ON_WAY" || status === "ON_SITE") return loaded ? "UNLOADING" : "LOADING";
   if (status === "LOADED") return "UNLOADING";
-  if (status === "ASSIGNED" || status === "ACCEPTED") return "QUEUED";
+  if (status === "ASSIGNED" || status === "ACCEPTED") return "LOADING";
   return "FREE";
 }
 
@@ -179,32 +180,29 @@ export type BoardMove =
 
 type StatusMove = Extract<BoardMove, { kind: "status" | "newTask" }> | null;
 
-const COLUMN_ORDER: Record<StatusColumn, number> = { QUEUED: 0, LOADING: 1, UNLOADING: 2, FREE: 3 };
+const COLUMN_ORDER: Record<StatusColumn, number> = { LOADING: 0, UNLOADING: 1, FREE: 2 };
 
 /**
  * Between status columns:
- *   Free → Queued              opens the new-task form (no trip yet);
- *   Queued → Loading           ON_WAY (Unloading → Loading: not allowed — the
- *                              load is on; to start over, drag it to Queued);
+ *   Free → Loading             opens the new-task form (no trip yet);
  *   → Unloading               LOADED;
- *   → Free                    DELIVERED (finishes the current trip);
- *   → Queued                  ACCEPTED (back to "not set off yet").
- * Free → Loading / Unloading has no trip to move: not allowed (null).
+ *   → Free                    DELIVERED (finishes the current trip).
+ * Unloading → Loading is not allowed (the load is on; the status menu on the
+ * card can still send a trip back). Free → Unloading: no trip, not allowed.
+ * Assigned / accepted trips sit in Loading too; ON_WAY etc. go via the menu.
  * `backward` = against the flow, the UI asks a second, sharper question.
  */
 function statusMove(from: StatusColumn, to: StatusColumn): StatusMove {
   if (from === to) return null;
-  if (from === "FREE") return to === "QUEUED" ? { kind: "newTask" } : null;
+  if (from === "FREE") return to === "LOADING" ? { kind: "newTask" } : null;
   const backward = COLUMN_ORDER[to] < COLUMN_ORDER[from];
   switch (to) {
     case "LOADING":
-      return backward ? null : { kind: "status", status: "ON_WAY", backward };
+      return null;
     case "UNLOADING":
       return { kind: "status", status: "LOADED", backward };
     case "FREE":
       return { kind: "status", status: "DELIVERED", backward: false };
-    case "QUEUED":
-      return { kind: "status", status: "ACCEPTED", backward: true };
   }
 }
 

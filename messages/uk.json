@@ -647,7 +647,6 @@
       "FREE": "Вільна",
       "LOADING": "Завантаження",
       "UNLOADING": "Розвантаження",
-      "QUEUED": "У черзі",
       "SCHEDULED": "Запланована"
     },
     "day": {
@@ -740,7 +739,10 @@
       "TO_UNLOADING": "На розвантаження",
       "AT_UNLOADING": "На розвантаженні",
       "DELIVERED": "Доставлено"
-    }
+    },
+    "changeStatus": "Змінити статус",
+    "idleFor": "Стоїть {hours} год",
+    "idleForDays": "Стоїть {days} дн"
   },
   "truckPanel": {
     "tabs": {
@@ -918,10 +920,10 @@
     "finance": {
       "title": "Фінанси",
       "managersOnly": "бачать лише менеджери",
-      "freightRate": "Ставка",
+      "freightRate": "Ставка перевізнику",
       "currency": "Валюта",
       "loadedKm": "Км з вантажем",
-      "emptyKm": "Км порожнього пробігу",
+      "emptyKm": "Км порожні",
       "tolls": "Платні дороги",
       "kmLoaded": "{km} км",
       "kmEmpty": "{km} км порожнього пробігу",
@@ -929,7 +931,13 @@
       "none": "Фінанси не вказані",
       "add": "Додати фінанси",
       "edit": "Змінити фінанси",
-      "saveFailed": "Не вдалося зберегти фінанси"
+      "saveFailed": "Не вдалося зберегти фінанси",
+      "salePrice": "Ціна продажу клієнту",
+      "saleValue": "продаж {value}",
+      "marginValue": "Маржа: {value} {currency}",
+      "salePriceHint": "Для субпідрядника: що платить клієнт — маржа порахується сама",
+      "margin": "Маржа",
+      "km": "км"
     }
   },
   "account": {

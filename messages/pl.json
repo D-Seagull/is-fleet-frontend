@@ -647,7 +647,6 @@
       "FREE": "Wolny",
       "LOADING": "Załadunek",
       "UNLOADING": "Rozładunek",
-      "QUEUED": "W kolejce",
       "SCHEDULED": "Zaplanowane"
     },
     "day": {
@@ -740,7 +739,10 @@
       "TO_UNLOADING": "Na rozładunek",
       "AT_UNLOADING": "Na rozładunku",
       "DELIVERED": "Dostarczono"
-    }
+    },
+    "changeStatus": "Zmień status",
+    "idleFor": "Stoi {hours} h",
+    "idleForDays": "Stoi {days} dni"
   },
   "truckPanel": {
     "tabs": {
@@ -918,10 +920,10 @@
     "finance": {
       "title": "Finanse",
       "managersOnly": "widzą tylko menedżerowie",
-      "freightRate": "Stawka",
+      "freightRate": "Stawka przewoźnika",
       "currency": "Waluta",
       "loadedKm": "Km z ładunkiem",
-      "emptyKm": "Km pustych",
+      "emptyKm": "Km puste",
       "tolls": "Opłaty drogowe",
       "kmLoaded": "{km} km",
       "kmEmpty": "{km} km pustych",
@@ -929,7 +931,13 @@
       "none": "Brak danych finansowych",
       "add": "Dodaj finanse",
       "edit": "Zmień finanse",
-      "saveFailed": "Nie udało się zapisać finansów"
+      "saveFailed": "Nie udało się zapisać finansów",
+      "salePrice": "Cena sprzedaży klientowi",
+      "saleValue": "sprzedaż {value}",
+      "marginValue": "Marża: {value} {currency}",
+      "salePriceHint": "Dla podwykonawcy: ile płaci klient — marża policzy się sama",
+      "margin": "Marża",
+      "km": "km"
     }
   },
   "account": {

@@ -647,7 +647,6 @@
       "FREE": "Laisvas",
       "LOADING": "Pakrovimas",
       "UNLOADING": "Iškrovimas",
-      "QUEUED": "Eilėje",
       "SCHEDULED": "Suplanuota"
     },
     "day": {
@@ -740,7 +739,10 @@
       "TO_UNLOADING": "Į iškrovimą",
       "AT_UNLOADING": "Iškrovime",
       "DELIVERED": "Pristatyta"
-    }
+    },
+    "changeStatus": "Keisti būseną",
+    "idleFor": "Stovi {hours} val.",
+    "idleForDays": "Stovi {days} d."
   },
   "truckPanel": {
     "tabs": {
@@ -918,7 +920,7 @@
     "finance": {
       "title": "Finansai",
       "managersOnly": "mato tik vadybininkai",
-      "freightRate": "Tarifas",
+      "freightRate": "Vežėjo tarifas",
       "currency": "Valiuta",
       "loadedKm": "Km su kroviniu",
       "emptyKm": "Tušti km",
@@ -929,7 +931,13 @@
       "none": "Finansai nenurodyti",
       "add": "Pridėti finansus",
       "edit": "Keisti finansus",
-      "saveFailed": "Nepavyko išsaugoti finansų"
+      "saveFailed": "Nepavyko išsaugoti finansų",
+      "salePrice": "Pardavimo kaina klientui",
+      "saleValue": "pardavimas {value}",
+      "marginValue": "Marža: {value} {currency}",
+      "salePriceHint": "Subrangovui: ką moka klientas — marža apskaičiuojama",
+      "margin": "Marža",
+      "km": "km"
     }
   },
   "account": {

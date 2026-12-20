@@ -2,12 +2,21 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
-import { CalendarCheck, CalendarClock, FileText, MessageSquare, Mic, Plus } from "lucide-react";
+import { CalendarCheck, CalendarClock, Check, ChevronDown, FileText, MessageSquare, Mic, Plus } from "lucide-react";
 import type { PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import { fullName } from "@/lib/format";
 import { dateFnsLocale } from "@/lib/date-fns-locale";
-import { TRIP_STATUS_CLASS } from "@/lib/status-tone";
+import { REPAIR_BADGE_CLASS, TRIP_STATUS_CLASS } from "@/lib/status-tone";
+import { REPAIR_ROW_CLASS } from "@/components/truck-status-badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { TripStatus } from "@/hooks/use-trips";
 import { LicensePlate } from "@/components/license-plate";
 import { OnlineDot } from "@/components/online-dot";
 import { relativeDay, windowText, type BoardStop, type BoardTruck } from "@/lib/planner";
@@ -40,6 +49,12 @@ function StopLine({ stop, now }: { stop: BoardStop; now: string }) {
   );
 }
 
+/** A free truck standing this long (hours since its last delivery) is highlighted. */
+const IDLE_HOURS = 2;
+
+/** The statuses a dispatcher can pick from the card badge, in trip order. */
+const TRIP_FLOW: TripStatus[] = ["ASSIGNED", "ACCEPTED", "ON_WAY", "ON_SITE", "LOADED", "DELIVERED"];
+
 export function TruckCard({
   accent,
   truck,
@@ -51,6 +66,7 @@ export function TruckCard({
   onNewTask,
   onDayPlan,
   onPointerDown,
+  onStatus,
 }: {
   /** Background class of the column's colour, for the stripe on the left. */
   accent?: string;
@@ -62,13 +78,16 @@ export function TruckCard({
   onOpen: () => void;
   /** Idle truck: open the new-task form (same as dropping it on Planned). */
   onNewTask?: () => void;
-  /** Open the day plan (parking, pause, arrival…) — trucks with a driver. */
+  /** Open the day plan (parking, pause, arrival…); without a driver it is only saved. */
   onDayPlan?: () => void;
   /** Starts a drag to another column (pointer-based, see useBoardDrag). */
   onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
+  /** Pick the trip's status from the badge (the page confirms it). */
+  onStatus?: (status: TripStatus) => void;
 }) {
   const t = useTranslations("planner");
   const tStatus = useTranslations("common.tripStatus");
+  const tTruck = useTranslations("common.truckStatus");
   const locale = dateFnsLocale(useLocale());
   const when = useWhen(now);
   const status = truck.trip?.status ?? "NONE";
@@ -78,6 +97,13 @@ export function TruckCard({
       ? format(parseISO(msg.createdAt), "HH:mm", { locale })
       : format(parseISO(msg.createdAt), "dd.MM", { locale })
     : "";
+  // Free and idle for 2 h or more (not in repair): the card asks for attention.
+  const idleHours =
+    !truck.trip && !truck.repair && truck.lastDelivery
+      ? Math.floor((parseISO(now.replace(" ", "T")).getTime() - parseISO(truck.lastDelivery.at).getTime()) / 3_600_000)
+      : 0;
+  const idle = idleHours >= IDLE_HOURS;
+  const idleRepair = truck.repair && !truck.trip;
   const MsgIcon = msg?.kind === "voice" ? Mic : msg?.kind === "file" ? FileText : MessageSquare;
 
   return (
@@ -88,10 +114,14 @@ export function TruckCard({
         onPointerDown && "cursor-grab",
         selected && "border-primary ring-2 ring-primary/15",
         truck.trip?.late && !selected && "border-red-500/50",
+        idleRepair && REPAIR_ROW_CLASS,
+        idle && !selected && "border-amber-500/60 bg-amber-50 dark:bg-amber-950/30",
         dragging && "opacity-40",
       )}
     >
-    {accent && <span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-1", accent)} />}
+    {accent && (
+      <span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-1", truck.repair ? "bg-red-500" : accent)} />
+    )}
     {/* A div, not a <button>: browsers won't start a drag from a button. */}
     <div
       role="button"
@@ -107,14 +137,47 @@ export function TruckCard({
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
         <LicensePlate plate={truck.plate} className="min-w-0" />
-        <span
-          className={cn(
-            "ml-auto shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-semibold",
-            TRIP_STATUS_CLASS[status],
-          )}
-        >
-          {truck.trip ? tStatus(status) : t("columns.FREE")}
-        </span>
+        {truck.trip && onStatus ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              {/* a span, not a <button>: the card body is the button */}
+              <span
+                role="button"
+                tabIndex={0}
+                data-no-drag
+                aria-label={t("changeStatus")}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                className={cn(
+                  "ml-auto inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold hover:opacity-80",
+                  TRIP_STATUS_CLASS[status],
+                )}
+              >
+                {tStatus(status)}
+                <ChevronDown className="h-3 w-3" aria-hidden="true" />
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuLabel className="text-xs">{t("changeStatus")}</DropdownMenuLabel>
+              {TRIP_FLOW.map((s) => (
+                <DropdownMenuItem key={s} disabled={s === status} onSelect={() => onStatus(s)}>
+                  <span className={cn("h-2 w-2 rounded-full border", TRIP_STATUS_CLASS[s])} aria-hidden="true" />
+                  {tStatus(s)}
+                  {s === status && <Check className="ml-auto h-3.5 w-3.5" aria-hidden="true" />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <span
+            className={cn(
+              "ml-auto shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-semibold",
+              idleRepair ? REPAIR_BADGE_CLASS : TRIP_STATUS_CLASS[status],
+            )}
+          >
+            {truck.trip ? tStatus(status) : idleRepair ? tTruck("REPAIR") : t("columns.FREE")}
+          </span>
+        )}
       </span>
 
       {truck.driver ? (
@@ -159,8 +222,18 @@ export function TruckCard({
         </span>
       )}
 
-      {(truck.trip?.late || truck.queued > 0) && (
+      {(truck.trip?.late || truck.queued > 0 || idle || (truck.repair && truck.trip)) && (
         <span className="flex flex-wrap gap-1">
+          {truck.repair && truck.trip && (
+            <span className="rounded-md bg-red-500/12 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-400">
+              {tTruck("REPAIR")}
+            </span>
+          )}
+          {idle && (
+            <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+              {idleHours >= 48 ? t("idleForDays", { days: Math.floor(idleHours / 24) }) : t("idleFor", { hours: idleHours })}
+            </span>
+          )}
           {truck.trip?.late && (
             <span className="rounded-md bg-red-500/12 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-400">
               {t("late")}
