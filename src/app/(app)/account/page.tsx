@@ -12,7 +12,6 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,6 +46,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { apiErrorMessage } from "@/lib/api-error";
 import { getDesktopVersion } from "@/lib/desktop-notify";
 
 const PHONE_REGEX = /^\+?[\d\s\-()]{8,20}$/;
@@ -111,27 +111,27 @@ function ProfileForm() {
     if (!canSubmit) return;
     setError(null);
     try {
+      // Only what changed: the server checks that a sent name is unique in the
+      // company, so an untouched name must not block a phone change.
       await updateMe.mutateAsync({
-        firstName: trimmedFirst,
-        lastName: trimmedLast || null,
-        phone: trimmedPhone || undefined,
-        language,
+        ...(trimmedFirst !== (user?.firstName ?? "") && {
+          firstName: trimmedFirst,
+        }),
+        ...(trimmedLast !== (user?.lastName ?? "") && {
+          lastName: trimmedLast || null,
+        }),
+        ...(trimmedPhone !== (user?.phone ?? "") && {
+          phone: trimmedPhone || undefined,
+        }),
+        ...(language !== ((user?.language as Language | undefined) ?? "EN") && {
+          language,
+        }),
       });
       setSavedHint(true);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
       savedTimerRef.current = setTimeout(() => setSavedHint(false), 2500);
     } catch (err) {
-      if (isAxiosError(err)) {
-        const data = err.response?.data as
-          | { message?: string | string[] }
-          | undefined;
-        const msg = Array.isArray(data?.message)
-          ? data?.message?.[0]
-          : data?.message;
-        setError(msg ?? t("saveError"));
-      } else {
-        setError(t("saveError"));
-      }
+      setError(apiErrorMessage(err, t("saveError")));
     }
   };
 
@@ -242,15 +242,7 @@ function AccountMenu() {
       // of a company — so surface its message instead of a generic failure.
       // A toast, since the menu has closed and there is no panel left to
       // render the error into.
-      let detail: string | undefined;
-      if (isAxiosError(err)) {
-        const data = err.response?.data as
-          | { message?: string | string[] }
-          | undefined;
-        detail = Array.isArray(data?.message)
-          ? data?.message?.[0]
-          : data?.message;
-      }
+      const detail = apiErrorMessage(err, "") || undefined;
       toast.error(t("error"), { description: detail });
     }
   };

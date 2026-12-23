@@ -58,6 +58,7 @@ import {
   useTeamleads,
   useUpdateUser,
 } from "@/hooks/use-managers";
+import { apiErrorMessage } from "@/lib/api-error";
 import { useAuthStore } from "@/store/auth";
 import { canManageUser } from "@/lib/roles";
 import { type Language } from "@/hooks/use-drivers";
@@ -263,7 +264,7 @@ export default function ManagerDetailPage({
                               await update.mutateAsync({ firstName, lastName });
                               setNameDirty(false);
                             } catch (err) {
-                              toast.error(saveErrorMessage(err, t("saveError")));
+                              toast.error(apiErrorMessage(err, t("saveError")));
                             }
                           }}
                         >
@@ -332,7 +333,7 @@ export default function ManagerDetailPage({
                                     await update.mutateAsync({ phone });
                                     setPhoneDirty(false);
                                   } catch (err) {
-                                    toast.error(saveErrorMessage(err, t("saveError")));
+                                    toast.error(apiErrorMessage(err, t("saveError")));
                                   }
                                 }}
                               >
@@ -380,7 +381,7 @@ export default function ManagerDetailPage({
                               { language: v as Language },
                               {
                                 onError: (err) =>
-                                  toast.error(saveErrorMessage(err, t("saveError"))),
+                                  toast.error(apiErrorMessage(err, t("saveError"))),
                               },
                             )
                           }
@@ -426,7 +427,7 @@ export default function ManagerDetailPage({
                                 { teamleadId: id },
                                 {
                                   onError: (err) =>
-                                    toast.error(saveErrorMessage(err, t("saveError"))),
+                                    toast.error(apiErrorMessage(err, t("saveError"))),
                                 },
                               )
                             }
@@ -555,18 +556,6 @@ export default function ManagerDetailPage({
       </Tabs>
     </div>
   );
-}
-
-// A save that reaches the server but is rejected (e.g. a phone already in
-// use) used to fail silently here — the row just snapped back with no hint,
-// which read as "edits don't save". Surface the backend's localized message,
-// falling back to a generic one.
-function saveErrorMessage(err: unknown, fallback: string): string {
-  const msg = (err as { response?: { data?: { message?: unknown } } })?.response
-    ?.data?.message;
-  if (typeof msg === "string") return msg;
-  if (Array.isArray(msg) && typeof msg[0] === "string") return msg[0];
-  return fallback;
 }
 
 function InfoField({

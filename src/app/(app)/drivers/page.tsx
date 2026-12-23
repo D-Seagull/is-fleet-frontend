@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { isAxiosError } from "axios";
 import { Plus, Star, Eye, Loader2, MessageSquare } from "lucide-react";
 import { PageSearch } from "@/components/page-search";
 import { Button } from "@/components/ui/button";
@@ -43,6 +42,7 @@ import {
   useActivateDriver,
   type Language,
 } from "@/hooks/use-drivers";
+import { apiErrorMessage } from "@/lib/api-error";
 import { useAuthStore } from "@/store/auth";
 import { BackButton } from "@/components/back-button";
 import { SortableHead } from "@/components/sortable-head";
@@ -143,16 +143,7 @@ export default function DriversPage() {
       resetForm();
       setDialogOpen(false);
     } catch (e) {
-      if (isAxiosError(e)) {
-        const data = e.response?.data as
-          | { message?: string | string[] }
-          | undefined;
-        const inner = data?.message;
-        const msg = Array.isArray(inner) ? inner[0] : inner;
-        setSubmitError(msg ?? t("createError"));
-      } else {
-        setSubmitError(t("createError"));
-      }
+      setSubmitError(apiErrorMessage(e, t("createError")));
     }
   }
 

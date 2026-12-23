@@ -46,6 +46,7 @@ import {
   useCreateManager,
   type Manager,
 } from "@/hooks/use-managers";
+import { apiErrorMessage } from "@/lib/api-error";
 import { useAuthStore } from "@/store/auth";
 import { BackButton } from "@/components/back-button";
 import { SortableHead } from "@/components/sortable-head";
@@ -169,11 +170,7 @@ export default function ManagersPage() {
       setNewFirstName("");
       setNewLastName("");
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string | string[] } } };
-      const msg = e.response?.data?.message;
-      if (Array.isArray(msg)) setCreateError(msg.join(", "));
-      else if (typeof msg === "string") setCreateError(msg);
-      else setCreateError(t("createError"));
+      setCreateError(apiErrorMessage(err, t("createError")));
     }
   };
 
