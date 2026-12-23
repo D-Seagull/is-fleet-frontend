@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { isAxiosError } from "axios";
 import { KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api-error";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 
 /**
@@ -64,14 +64,7 @@ export function ChangePasswordCard() {
       close();
       setDone(true);
     } catch (err) {
-      let msg: string | undefined;
-      if (isAxiosError(err)) {
-        const data = err.response?.data as
-          | { message?: string | string[] }
-          | undefined;
-        msg = Array.isArray(data?.message) ? data?.message?.[0] : data?.message;
-      }
-      setError(msg ?? t("errorGeneric"));
+      setError(apiErrorMessage(err, t("errorGeneric")));
     } finally {
       setBusy(false);
     }

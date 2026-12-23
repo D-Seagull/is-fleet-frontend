@@ -8,7 +8,6 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import { isAxiosError } from "axios";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiErrorMessage } from "@/lib/api-error";
 import { AvatarCropperDialog } from "@/components/avatar-cropper-dialog";
 import {
   useDeleteGroupAvatar,
@@ -135,17 +135,7 @@ export function GroupActionsMenu({
       await rename.mutateAsync({ id: group.id, name: trimmed });
       setRenameOpen(false);
     } catch (err) {
-      if (isAxiosError(err)) {
-        const data = err.response?.data as
-          | { message?: string | string[] }
-          | undefined;
-        const msg = Array.isArray(data?.message)
-          ? data?.message?.[0]
-          : data?.message;
-        setRenameError(msg ?? t("saveError"));
-      } else {
-        setRenameError(t("saveError"));
-      }
+      setRenameError(apiErrorMessage(err, t("saveError")));
     }
   };
 

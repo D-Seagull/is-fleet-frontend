@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Building2, Loader2, ShieldAlert } from "lucide-react";
-import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { apiErrorMessage } from "@/lib/api-error";
 import { useAuthStore } from "@/store/auth";
 import { useCompany, useUpdateCompany } from "@/hooks/use-company";
 import { BackButton } from "@/components/back-button";
@@ -95,17 +95,7 @@ export default function SettingsPage() {
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
       savedTimerRef.current = setTimeout(() => setSaved(false), 2500);
     } catch (err) {
-      if (isAxiosError(err)) {
-        const data = err.response?.data as
-          | { message?: string | string[] }
-          | undefined;
-        const msg = Array.isArray(data?.message)
-          ? data?.message?.[0]
-          : data?.message;
-        setError(msg ?? tForm("saveError"));
-      } else {
-        setError(tForm("saveError"));
-      }
+      setError(apiErrorMessage(err, tForm("saveError")));
     }
   };
 
