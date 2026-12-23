@@ -44,6 +44,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useChatInit } from "@/hooks/use-chat-init";
+import { apiErrorMessage } from "@/lib/api-error";
 import { useAuthStore } from "@/store/auth";
 import { getSocket } from "@/lib/socket";
 import { isLooking } from "@/lib/is-looking";
@@ -458,9 +459,7 @@ function ChatPageContent() {
             onConfirm={() =>
               deleteGroup.mutate(group.id, {
                 onError: (err) => {
-                  const msg =
-                    (err as { response?: { data?: { message?: string } } })
-                      ?.response?.data?.message ?? err.message;
+                  const msg = apiErrorMessage(err, err.message);
                   toast.error(t("cannotDeleteGroup", { msg }));
                 },
               })
