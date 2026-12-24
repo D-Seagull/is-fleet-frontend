@@ -515,7 +515,8 @@
       "loginCodeCopy": "Kopieren",
       "loginCodeCopied": "Code kopiert",
       "loginCodeError": "Anmeldecode konnte nicht erstellt werden",
-      "saveError": "Änderungen konnten nicht gespeichert werden"
+      "saveError": "Änderungen konnten nicht gespeichert werden",
+      "namePlaceholder": "Name"
     },
     "rating": {
       "overallTitle": "Gesamtbewertung",

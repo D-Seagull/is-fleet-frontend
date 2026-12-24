@@ -515,7 +515,8 @@
       "loginCodeCopy": "Копировать",
       "loginCodeCopied": "Код скопирован",
       "loginCodeError": "Не удалось создать код входа",
-      "saveError": "Не удалось сохранить изменения"
+      "saveError": "Не удалось сохранить изменения",
+      "namePlaceholder": "Имя"
     },
     "rating": {
       "overallTitle": "Общий рейтинг",

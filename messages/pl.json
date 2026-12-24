@@ -515,7 +515,8 @@
       "loginCodeCopy": "Kopiuj",
       "loginCodeCopied": "Kod skopiowany",
       "loginCodeError": "Nie udało się utworzyć kodu logowania",
-      "saveError": "Nie udało się zapisać zmian"
+      "saveError": "Nie udało się zapisać zmian",
+      "namePlaceholder": "Imię"
     },
     "rating": {
       "overallTitle": "Ocena ogólna",

@@ -275,6 +275,15 @@ function DriverDetailContent({ id }: { id: string }) {
   const { data: trucks } = useTrucks();
   const { data: ratingsData } = useDriverRatings(id);
 
+  // Editable name; follows the server value until the manager starts typing.
+  const serverName = driver ? fullName(driver) || "" : "";
+  const [name, setName] = useState(serverName);
+  const [nameDirty, setNameDirty] = useState(false);
+  const [seenName, setSeenName] = useState(serverName);
+  if (serverName !== seenName) {
+    setSeenName(serverName);
+    if (!nameDirty) setName(serverName);
+  }
   const [phone, setPhone] = useState("");
   const [phoneDirty, setPhoneDirty] = useState(false);
 
@@ -425,9 +434,56 @@ function DriverDetailContent({ id }: { id: string }) {
 
                 <div className="flex flex-1 flex-col gap-4">
                   <div className="flex items-center gap-4">
-                    <h2 className="text-2xl font-semibold">
-                      {fullName(driver) || "—"}
-                    </h2>
+                    {/* Name — editable (as on the manager page) */}
+                    <div className="flex items-center gap-2 max-w-md flex-1">
+                      <Input
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          setNameDirty(e.target.value !== (fullName(driver) || ""));
+                        }}
+                        placeholder={t("namePlaceholder")}
+                        className="text-xl font-semibold h-9"
+                      />
+                      {nameDirty && (
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 shrink-0"
+                            disabled={updateDriver.isPending || !name.trim()}
+                            onClick={async () => {
+                              const parts = name.trim().split(/\s+/);
+                              const firstName = parts.shift() ?? "";
+                              const lastName = parts.length > 0 ? parts.join(" ") : null;
+                              try {
+                                await updateDriver.mutateAsync({ firstName, lastName });
+                                setNameDirty(false);
+                              } catch (err) {
+                                toast.error(apiErrorMessage(err, t("saveError")));
+                              }
+                            }}
+                          >
+                            {updateDriver.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Check className="h-4 w-4 text-green-600" />
+                            )}
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 shrink-0"
+                            onClick={() => {
+                              setName(fullName(driver) || "");
+                              setNameDirty(false);
+                            }}
+                          >
+                            <X className="h-4 w-4 text-muted-foreground" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
                     <Badge
                       variant="outline"
                       className={
