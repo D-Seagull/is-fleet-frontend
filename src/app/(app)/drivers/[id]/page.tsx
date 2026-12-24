@@ -48,7 +48,13 @@ import {
   useDriverRatings,
   useUpsertDriverRating,
   useUpdateDriver,
+  type Language,
 } from "@/hooks/use-drivers";
+import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/api-error";
+
+// The languages the driver app's UI is translated into (is-driver/lib/i18n.ts).
+const DRIVER_APP_LANGUAGES: Language[] = ["UK", "EN", "PL", "LT", "RU"];
 import { useTrucks } from "@/hooks/use-trucks";
 import { useAuthStore } from "@/store/auth";
 import { LoginCodeButton } from "./login-code-button";
@@ -496,9 +502,36 @@ function DriverDetailContent({ id }: { id: string }) {
                         <p className="text-sm text-muted-foreground">
                           {t("languageField")}
                         </p>
-                        <p className="font-medium">
-                          {tLangs(driver.language)}
-                        </p>
+                        {/* The driver app follows this language (live, via
+                            profileUpdated) — only offer the ones it is
+                            translated into, plus a legacy value if set. */}
+                        <Select
+                          value={driver.language ?? "EN"}
+                          onValueChange={(v) =>
+                            updateDriver.mutate(
+                              { language: v as Language },
+                              {
+                                onError: (err) =>
+                                  toast.error(apiErrorMessage(err, t("saveError"))),
+                              },
+                            )
+                          }
+                          disabled={updateDriver.isPending}
+                        >
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(DRIVER_APP_LANGUAGES.includes(driver.language)
+                              ? DRIVER_APP_LANGUAGES
+                              : [...DRIVER_APP_LANGUAGES, driver.language]
+                            ).map((l) => (
+                              <SelectItem key={l} value={l}>
+                                {tLangs(l)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
 

@@ -514,7 +514,8 @@
       "loginCodeExpires": "Jednorazowy, ważny do {time}.",
       "loginCodeCopy": "Kopiuj",
       "loginCodeCopied": "Kod skopiowany",
-      "loginCodeError": "Nie udało się utworzyć kodu logowania"
+      "loginCodeError": "Nie udało się utworzyć kodu logowania",
+      "saveError": "Nie udało się zapisać zmian"
     },
     "rating": {
       "overallTitle": "Ocena ogólna",

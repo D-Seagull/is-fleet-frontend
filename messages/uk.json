@@ -514,7 +514,8 @@
       "loginCodeExpires": "Одноразовий, діє до {time}.",
       "loginCodeCopy": "Копіювати",
       "loginCodeCopied": "Код скопійовано",
-      "loginCodeError": "Не вдалося створити код входу"
+      "loginCodeError": "Не вдалося створити код входу",
+      "saveError": "Не вдалося зберегти зміни"
     },
     "rating": {
       "overallTitle": "Загальний рейтинг",
