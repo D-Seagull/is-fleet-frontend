@@ -514,7 +514,9 @@
       "loginCodeExpires": "Single-use, valid until {time}.",
       "loginCodeCopy": "Copy",
       "loginCodeCopied": "Code copied",
-      "loginCodeError": "Couldn't create a login code"
+      "loginCodeError": "Couldn't create a login code",
+      "saveError": "Couldn't save changes",
+      "namePlaceholder": "Name"
     },
     "rating": {
       "overallTitle": "Overall Rating",
