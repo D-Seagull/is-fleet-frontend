@@ -25,6 +25,8 @@ interface InviteInfo {
   type: "user" | "company";
   role: "TEAMLEAD" | "MANAGER" | "DRIVER" | "ADMIN";
   companyName: string;
+  /** Address the invite was mailed to; null on older company links. */
+  email?: string | null;
   isFirstUser: boolean;
 }
 
@@ -67,7 +69,9 @@ function RegisterInner() {
     api
       .get<InviteInfo>(`/auth/invite/${token}`)
       .then((res) => {
-        if (!cancelled) setInvite(res.data);
+        if (cancelled) return;
+        setInvite(res.data);
+        setEmail(res.data.email ?? "");
       })
       .catch((err) => {
         if (cancelled) return;
@@ -109,7 +113,8 @@ function RegisterInner() {
       };
       if (lastName.trim()) payload.lastName = lastName.trim();
       // Email is set on the User row already for `user` invites — backend
-      // ignores it there. For company invites the TEAMLEAD must provide one.
+      // ignores it there. A company invite signs up with the address it was
+      // mailed to (the backend enforces it); only older links ask for one.
       if (invite.type === "company") {
         payload.email = email;
         if (invite.isFirstUser) {
@@ -236,6 +241,8 @@ function RegisterInner() {
                 placeholder={t("emailPlaceholder")}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                readOnly={!!invite.email}
+                className={invite.email ? "bg-muted text-muted-foreground" : undefined}
                 required
               />
             </div>
