@@ -1,12 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { toast } from "sonner";
-import { Loader2, MapPin, Truck, X } from "lucide-react";
+import { MapPin, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useFindPosition } from "@/hooks/use-road-places";
+import { AddressSearch } from "@/components/planner/address-search";
 import { formatCoords, type LatLng, type TruckPosition } from "@/lib/road-places";
 
 /** "Де зараз машина": typed, pasted or tapped; the route then starts there. */
@@ -28,9 +25,6 @@ export function TruckPositionBar({
 }) {
   const t = useTranslations("planner.parkingMap");
   const format = useFormatter();
-  const id = useId();
-  const [text, setText] = useState("");
-  const find = useFindPosition();
 
   if (position) {
     return (
@@ -66,37 +60,14 @@ export function TruckPositionBar({
     );
   }
   return (
-    <form
-      className="flex flex-wrap items-center gap-2 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!text.trim() || find.isPending) return;
-        find.mutate(text.trim(), {
-          onSuccess: (at) => (at ? onSet(at) : toast.error(t("badPosition"))),
-          onError: () => toast.error(t("badPosition")),
-        });
-      }}
-    >
-      <label htmlFor={id} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        <Truck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        {t("truckNow")}
-      </label>
-      <Input
-        id={id}
-        className="h-8 max-w-sm min-w-40 flex-1"
-        value={text}
-        maxLength={2000}
-        placeholder={t("position")}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <Button type="submit" size="sm" variant="outline" disabled={!text.trim() || find.isPending}>
-        {find.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-        {t("setPosition")}
-      </Button>
+    <div className="flex flex-col items-start gap-1.5">
+      <div className="w-full">
+        <AddressSearch label={t("truckNow")} onPick={(p) => onSet(p.at)} />
+      </div>
       <Button type="button" size="sm" variant="ghost" onClick={onPointAtMap}>
         <MapPin className="h-4 w-4" aria-hidden="true" />
         {t("showOnMap")}
       </Button>
-    </form>
+    </div>
   );
 }

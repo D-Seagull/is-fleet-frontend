@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BadgeCheck, BookmarkPlus, Check, Copy, ExternalLink, Layers, List, Loader2, MapPin, MessageSquare, Pencil, Plus, Route, SlidersHorizontal, Truck, X } from "lucide-react";
+import { BadgeCheck, BookmarkPlus, Check, Copy, ExternalLink, Layers, List, Loader2, MapPin, MessageSquare, Pencil, Plus, Route, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,11 +17,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useConfirm } from "@/components/confirm-dialog";
 import { PlaceIcon } from "@/components/planner/place-icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import type { TripRoute } from "@/hooks/use-trip-route";
-import { useSavedParkings } from "@/hooks/use-planner";
+import { useDeleteParking, useSavedParkings } from "@/hooks/use-planner";
 import {
   useRoadPlaces,
   useSavePlace,
@@ -413,6 +414,26 @@ export function ParkingMapBody({
     }
   };
   const telling = update.isPending || save.isPending;
+  const confirm = useConfirm();
+  const del = useDeleteParking();
+  /** Out of the company's list; a place from the shared copy stays, unconfirmed. */
+  const erase = async (p: MapPlace) => {
+    if (!p.savedId || del.isPending) return;
+    const sure = await confirm({
+      title: t("deleteTitle"),
+      description: t("deleteText", { name: title(p) }),
+      confirmText: tActions("delete"),
+      destructive: true,
+    });
+    if (!sure) return;
+    try {
+      await del.mutateAsync(p.savedId);
+      setSelectedId((id) => (id === p.id ? null : id));
+      toast.success(t("deleted"));
+    } catch {
+      toast.error(t("deleteFailed"));
+    }
+  };
   const list = useRef<HTMLDivElement>(null);
   const [showList, setShowList] = useState(listOpen);
 
@@ -456,6 +477,10 @@ export function ParkingMapBody({
   }, [near]);
   const places = useMemo(() => filterPlaces(near, filter), [near, filter]);
   const selected = places.find((p) => p.id === selectedId) ?? null;
+  /** The company's parking whose sign was right-clicked. */
+  const menuPlace = menu
+    ? places.find((p) => p.savedId && p.lat === menu.at[0] && p.lng === menu.at[1])
+    : undefined;
   const index = selected ? places.indexOf(selected) : -1;
   const shown = places.slice(0, Math.max(limit, index + 1));
 
@@ -561,6 +586,15 @@ export function ParkingMapBody({
                   <Copy aria-hidden="true" />
                   {t("copyCoords")}
                 </DropdownMenuItem>
+                {menuPlace && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onSelect={() => void erase(menuPlace)}>
+                      <Trash2 aria-hidden="true" />
+                      {t("deletePlace")}
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
       </div>
@@ -817,6 +851,17 @@ export function ParkingMapBody({
                         >
                           <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
                           {t("savePlace")}
+                        </button>
+                      )}
+                      {selected.savedId && (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-destructive hover:underline"
+                          disabled={del.isPending}
+                          onClick={() => void erase(selected)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t("deletePlace")}
                         </button>
                       )}
                     </div>

@@ -41,20 +41,12 @@ export function useTruckRoute(points: LatLng[], vehicle: Vehicle) {
   });
 }
 
-/** Where a pasted text points: coordinates, or a Google Maps link the server opens. */
-export function useFindPosition() {
-  return useMutation({
-    mutationFn: async (text: string): Promise<LatLng | null> =>
-      parseCoords(text) ?? (await api.post("/road-places/position", { position: text })).data.at,
-  });
-}
-
 export interface FoundPlace {
   label: string;
   at: LatLng;
 }
 
-/** An address, coordinates or a Google Maps link; coordinates come back alone. */
+/** An address, a postcode, coordinates or a Google Maps link; coordinates come back alone. */
 export function useFindAddress() {
   return useMutation({
     mutationFn: async (text: string): Promise<FoundPlace[]> => {
