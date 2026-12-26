@@ -736,6 +736,7 @@
       "duration": "{h} Std. {min} Min."
     },
     "parkingMap": {
+      "notSaved": "Nicht gespeichert. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
       "deletePlace": "Parkplatz löschen",
       "deleteTitle": "Parkplatz löschen?",
       "deleteText": "„{name}“ verschwindet aus der gemeinsamen Liste für alle Firmen. Ist der Ort in OpenStreetMap, bleibt er unbestätigt auf der Karte.",

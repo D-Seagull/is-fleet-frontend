@@ -4,6 +4,8 @@ import {
   HERE,
   anchorVias,
   applyOrder,
+  dropBrowserNotes,
+  readBrowserNotes,
   fromWaypoints,
   DEFAULT_FILTER,
   addParking,
@@ -11,9 +13,7 @@ import {
   filterPlaces,
   inPlan,
   insertVia,
-  loadPosition,
   nextStopId,
-  storePosition,
   locateOnLine,
   parseCoords,
   placesNear,
@@ -243,19 +243,27 @@ describe("where the truck is", () => {
     expect(nextStopId([], true)).toBeNull();
   });
 
-  it("remembers a position per truck until it is too old", () => {
-    const kept = new Map<string, string>();
+  it("finds what the browser still keeps, then drops only that", () => {
+    const at = [52, 10] as LatLng;
+    const kept = new Map([
+      ["parking-map-positions", JSON.stringify([{ of: "t1", at, time: 1000, next: "3" }])],
+      ["parking-map-routes", JSON.stringify([{ of: "stop1", vias: [] }, { of: "other", vias: [] }])],
+    ]);
     vi.stubGlobal("localStorage", {
       getItem: (k: string) => kept.get(k) ?? null,
       setItem: (k: string, v: string) => kept.set(k, v),
+      removeItem: (k: string) => kept.delete(k),
     });
-    const p = { at: [52, 10] as LatLng, time: 1000, next: "3" };
-    storePosition("t1", p);
-    expect(loadPosition("t1", 2000)).toEqual(p);
-    expect(loadPosition("t2", 2000)).toBeNull();
-    expect(loadPosition("t1", 13 * 3_600_000)).toBeNull();
-    storePosition("t1", null);
-    expect(loadPosition("t1", 2000)).toBeNull();
+    expect(readBrowserNotes("t1", "trip", "stop1", 2000)).toEqual({
+      route: { vias: [] },
+      vehicle: null,
+      position: { at, time: 1000, next: "3" },
+    });
+    expect(readBrowserNotes("t1", "trip", "stop1", 13 * 3_600_000).position).toBeNull();
+    dropBrowserNotes("t1", "trip", "stop1");
+    expect(Object.fromEntries(kept)).toEqual({
+      "parking-map-routes": JSON.stringify([{ of: "other", vias: [] }]),
+    });
     vi.unstubAllGlobals();
   });
 });

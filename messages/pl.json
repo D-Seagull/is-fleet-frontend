@@ -736,6 +736,7 @@
       "duration": "{h} godz. {min} min"
     },
     "parkingMap": {
+      "notSaved": "Nie zapisano. Sprawdź połączenie i spróbuj ponownie.",
       "deletePlace": "Usuń parking",
       "deleteTitle": "Usunąć parking?",
       "deleteText": "„{name}” zniknie ze wspólnej bazy dla wszystkich firm. Jeśli to miejsce jest w OpenStreetMap, zostanie na mapie jako niepotwierdzone.",

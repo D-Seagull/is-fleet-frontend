@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { NEW_VIA, ParkingMapBody, RouteStatus } from "@/components/planner/parking-map-body";
 import { TruckPositionBar } from "@/components/planner/truck-position-bar";
+import { mapNoteKeys, useMapNotes } from "@/hooks/use-map-notes";
 import { useTripRoute } from "@/hooks/use-trip-route";
 import type { TripStop } from "@/hooks/use-trips";
 import type { ParkingDraft } from "@/lib/day-plan";
@@ -26,7 +27,12 @@ export interface ParkingMapDialogProps {
 }
 
 /** "Вибрати на карті" of the day plan. */
-export function ParkingMapDialog({
+export function ParkingMapDialog(props: ParkingMapDialogProps) {
+  const { loading } = useMapNotes(mapNoteKeys(props.truckId, props.stops));
+  return loading ? null : <LoadedMapDialog {...props} />;
+}
+
+function LoadedMapDialog({
   onOpenChange,
   subtitle,
   truckId,

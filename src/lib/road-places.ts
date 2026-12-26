@@ -368,32 +368,6 @@ export function anchorVias(
   });
 }
 
-const KEPT = 100;
-
-/** Small notes of this browser, newest first: what was set by hand, per trip or truck. */
-function notes<T extends object>(key: string) {
-  type Note = T & { of: string };
-  const read = (): Note[] => {
-    try {
-      const list: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-      return Array.isArray(list) ? (list as Note[]) : [];
-    } catch {
-      return [];
-    }
-  };
-  return {
-    get: (of: string): T | undefined => read().find((n) => n.of === of),
-    set: (of: string, value: T | null) => {
-      const rest = read().filter((n) => n.of !== of);
-      try {
-        localStorage.setItem(key, JSON.stringify([...(value ? [{ ...value, of }] : []), ...rest].slice(0, KEPT)));
-      } catch {
-        // Storage is full or blocked: it lives until the window closes.
-      }
-    },
-  };
-}
-
 /** The route changed by hand for a trip (the trip itself stays as it is). */
 export interface RouteNote {
   vias: Via[];
@@ -402,11 +376,6 @@ export interface RouteNote {
   /** Positions of stops that have none in the trip, by id and by address. */
   placed?: Record<string, LatLng>;
 }
-
-const routes = notes<RouteNote>("parking-map-routes");
-export const loadRoute = (trip: string): RouteNote | undefined => routes.get(trip);
-export const storeRoute = (trip: string, r: RouteNote) =>
-  routes.set(trip, r.vias.length || r.order?.length || Object.keys(r.placed ?? {}).length ? r : null);
 
 /** What the road is chosen for (metres, metres, tonnes). */
 export interface Vehicle {
@@ -421,13 +390,6 @@ export const DEFAULT_VEHICLE: Vehicle = { height: 4, length: 16.5, weight: 40, a
 /** Same limits as the server's. */
 export const VEHICLE_LIMITS = { height: [1.5, 5], length: [4, 30], weight: [1, 70] } as const;
 
-const vehicles = notes<Vehicle>("parking-map-trucks");
-export function loadVehicle(truck: string): Vehicle {
-  const v = vehicles.get(truck) ?? DEFAULT_VEHICLE;
-  return { height: v.height, length: v.length, weight: v.weight, avoidFerries: v.avoidFerries };
-}
-export const storeVehicle = (truck: string, v: Vehicle) => vehicles.set(truck, v);
-
 /** Where the dispatcher said the truck is. */
 export interface TruckPosition {
   at: LatLng;
@@ -437,12 +399,61 @@ export interface TruckPosition {
   next: string | null;
 }
 
-/** After this a truck is surely somewhere else. */
-const POSITION_HOURS = 12;
-const positions = notes<TruckPosition>("parking-map-positions");
-
-export function loadPosition(truck: string, now = Date.now()): TruckPosition | null {
-  const p = positions.get(truck);
-  return p && now - p.time < POSITION_HOURS * 3_600_000 ? { at: p.at, time: p.time, next: p.next } : null;
+/** What the dispatcher set by hand on the map (kept on the server, per person). */
+export interface MapNotes {
+  route: RouteNote | null;
+  vehicle: Vehicle | null;
+  position: TruckPosition | null;
 }
-export const storePosition = (truck: string, p: TruckPosition | null) => positions.set(truck, p);
+
+/** Where this browser kept them before the server did. */
+const OLD_NOTES = {
+  route: "parking-map-routes",
+  vehicle: "parking-map-trucks",
+  position: "parking-map-positions",
+} as const;
+/** After this a truck is surely somewhere else (the same on the server). */
+const POSITION_HOURS = 12;
+
+type OldNote = { of: string } & Record<string, unknown>;
+
+function oldNotes(kind: keyof typeof OLD_NOTES): OldNote[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(OLD_NOTES[kind]) ?? "[]");
+    return Array.isArray(list) ? (list as OldNote[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** What is still in the browser for this truck and trip; `oldTrip` = its first stop. */
+export function readBrowserNotes(truck: string, trip: string, oldTrip?: string, now = Date.now()): MapNotes {
+  const find = <T>(kind: keyof typeof OLD_NOTES, of?: string): T | null => {
+    const note = oldNotes(kind).find((n) => n.of === of);
+    if (!note) return null;
+    const value: Record<string, unknown> = { ...note };
+    delete value.of;
+    return value as T;
+  };
+  const position = find<TruckPosition>("position", truck);
+  return {
+    route: find<RouteNote>("route", trip) ?? find<RouteNote>("route", oldTrip),
+    vehicle: find<Vehicle>("vehicle", truck),
+    position: position && now - position.time < POSITION_HOURS * 3_600_000 ? position : null,
+  };
+}
+
+export function dropBrowserNotes(truck: string, trip: string, oldTrip?: string) {
+  const gone = { route: [trip, oldTrip], vehicle: [truck], position: [truck] };
+  for (const kind of ["route", "vehicle", "position"] as const) {
+    const all = oldNotes(kind);
+    const left = all.filter((n) => !gone[kind].includes(n.of));
+    if (left.length === all.length) continue;
+    try {
+      if (left.length) localStorage.setItem(OLD_NOTES[kind], JSON.stringify(left));
+      else localStorage.removeItem(OLD_NOTES[kind]);
+    } catch {
+      // Storage is blocked: nothing to clean.
+    }
+  }
+}

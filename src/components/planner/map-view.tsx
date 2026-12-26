@@ -14,6 +14,7 @@ import { RouteMark } from "@/components/planner/calendar-parts";
 import { NEW_VIA, ParkingMapBody, RouteStatus } from "@/components/planner/parking-map-body";
 import { ACTIVE_STATUSES } from "@/components/truck-detail-panel/constants";
 import { TruckPositionBar } from "@/components/planner/truck-position-bar";
+import { mapNoteKeys, useMapNotes } from "@/hooks/use-map-notes";
 import { useTripRoute, type RouteRow, type TripRoute } from "@/hooks/use-trip-route";
 import { useTripsByTruck, type TripStop } from "@/hooks/use-trips";
 import { dateFnsLocale } from "@/lib/date-fns-locale";
@@ -56,6 +57,8 @@ export function MapView({
   const [tripId, setTripId] = useState<string | null>(() => localStorage.getItem(TRIP_KEY));
   const current = open.find((x) => x.id === tripId) ?? open[0];
   const stops = useMemo(() => [...(current?.stops ?? [])].sort((a, b) => a.order - b.order), [current]);
+  const tripsLoading = !!truck && isLoading;
+  const notes = useMapNotes({ ...mapNoteKeys(truck?.id ?? null, stops), enabled: !tripsLoading });
 
   const truckPicker = (
     <div className="flex flex-col gap-1.5">
@@ -98,7 +101,7 @@ export function MapView({
     </div>
   );
 
-  if (truck && isLoading) {
+  if (tripsLoading || notes.loading) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -537,7 +540,8 @@ function RouteScreen({
             <div className="grid grid-cols-3 gap-2">
               {(["height", "length", "weight"] as const).map((k) => (
                 <SizeField
-                  key={k}
+                  // A size set on the phone comes in too.
+                  key={`${k}:${vehicle[k]}`}
                   label={t(k)}
                   value={vehicle[k]}
                   limits={VEHICLE_LIMITS[k]}

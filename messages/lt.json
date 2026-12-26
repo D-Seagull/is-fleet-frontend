@@ -736,6 +736,7 @@
       "duration": "{h} val. {min} min."
     },
     "parkingMap": {
+      "notSaved": "Neišsaugota. Patikrinkite ryšį ir bandykite dar kartą.",
       "deletePlace": "Ištrinti aikštelę",
       "deleteTitle": "Ištrinti aikštelę?",
       "deleteText": "„{name}“ dings iš bendros visų įmonių bazės. Jei vieta yra „OpenStreetMap“, ji liks žemėlapyje nepatvirtinta.",

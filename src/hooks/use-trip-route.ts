@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { markOf } from "@/components/planner/calendar-parts";
 import type { MapStop } from "@/components/planner/parking-map";
 import type { TripStop } from "@/hooks/use-trips";
+import { mapNoteKeys, useMapNotes } from "@/hooks/use-map-notes";
 import { useTruckRoute } from "@/hooks/use-road-places";
 import { stopLabel } from "@/lib/stop-types";
 import {
@@ -12,19 +13,11 @@ import {
   formatCoords,
   fromWaypoints,
   insertVia,
-  loadPosition,
-  loadRoute,
-  loadVehicle,
   nextStopId,
   parseCoords,
-  storePosition,
-  storeRoute,
-  storeVehicle,
   waypointsOf,
   type LatLng,
   type RouteNote,
-  type TruckPosition,
-  type Vehicle,
   type Waypoint,
 } from "@/lib/road-places";
 
@@ -40,8 +33,8 @@ const onMap = (s: RouteStop): s is MapStop => !!s.at;
 /**
  * The truck's road through a trip, as the dispatcher sees and changes it: the
  * stops, the truck's own position, points put in by hand. Shared by the day
- * plan's map window and the planner's map; kept in this browser, the trip is
- * never changed. Give the component a `key` per truck and trip.
+ * plan's map window and the planner's map; the trip itself is never changed.
+ * Show it once `useMapNotes` has loaded, with a `key` per truck and trip.
  */
 export function useTripRoute({
   truckId,
@@ -56,33 +49,10 @@ export function useTripRoute({
   const t = useTranslations("planner.parkingMap");
   const tStop = useTranslations("common.stopType");
 
-  const truckKey = truckId ?? "free";
-  const tripKey = stops[0]?.tripId ?? truckKey;
-  /** Notes used to be kept by the first stop, whose id changes with each edit. */
-  const oldKey = stops[0]?.id;
-  const [note, setNoteState] = useState<RouteNote>(
-    () => loadRoute(tripKey) ?? (oldKey ? loadRoute(oldKey) : undefined) ?? { vias: [] },
-  );
-  const setNote = (patch: Partial<RouteNote>) => {
-    const next = { ...note, ...patch };
-    setNoteState(next);
-    storeRoute(tripKey, next);
-    if (oldKey) storeRoute(oldKey, { vias: [] });
-  };
+  const notes = useMapNotes(mapNoteKeys(truckId, stops));
+  const { route: note, vehicle, saveVehicle: setVehicle, position, savePosition: setPosition } = notes;
+  const setNote = (patch: Partial<RouteNote>) => notes.saveRoute({ ...note, ...patch });
   const { placed } = note;
-
-  const [vehicle, setVehicleState] = useState(() => loadVehicle(truckKey));
-  const setVehicle = (v: Vehicle) => {
-    setVehicleState(v);
-    storeVehicle(truckKey, v);
-  };
-
-  /** Where the truck is now: the route starts there instead of the first stop. */
-  const [position, setPositionState] = useState(() => loadPosition(truckKey));
-  const setPosition = (p: TruckPosition | null) => {
-    setPositionState(p);
-    storePosition(truckKey, p);
-  };
 
   const ordered = useMemo(() => applyOrder(stops, note.order), [stops, note.order]);
   const nextId = ordered.some((s) => s.id === position?.next) ? position!.next : nextStopId(ordered, loaded);

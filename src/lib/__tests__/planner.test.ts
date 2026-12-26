@@ -202,3 +202,13 @@ describe("idleHours", () => {
     expect(idleHours(truck("a", { lastDelivery: null }), now)).toBeNull();
   });
 });
+
+describe("flowSteps, on site", () => {
+  it("takes the place from the event when it says so", () => {
+    const at = (e: { to: TripStatus; atUnloading?: boolean }[]) =>
+      flowSteps({ createdAt: "a", events: e.map((x) => ({ ...x, at: "b" })) }).find((s) => s.state === "current")?.step;
+    expect(at([{ to: "ON_SITE", atUnloading: true }])).toBe("AT_UNLOADING");
+    expect(at([{ to: "LOADED" }, { to: "ON_SITE", atUnloading: false }])).toBe("AT_LOADING");
+    expect(at([{ to: "LOADED" }, { to: "ON_SITE" }])).toBe("AT_UNLOADING");
+  });
+});

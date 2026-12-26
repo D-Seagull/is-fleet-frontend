@@ -371,6 +371,8 @@ export interface TripHistory {
   events: {
     from: TripStatus | null;
     to: TripStatus;
+    /** With ON_SITE: at the unloading place. */
+    atUnloading?: boolean;
     at: string;
     actorName: string | null;
     actorRole: string | null;

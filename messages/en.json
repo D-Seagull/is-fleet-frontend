@@ -736,6 +736,7 @@
       "duration": "{h} h {min} min"
     },
     "parkingMap": {
+      "notSaved": "Not saved. Check the connection and try again.",
       "deletePlace": "Delete parking",
       "deleteTitle": "Delete the parking?",
       "deleteText": "“{name}” will disappear from the shared list for all companies. If the place is in OpenStreetMap, it stays on the map as unconfirmed.",
