@@ -35,7 +35,8 @@
       "ASSIGNED": "Przypisany",
       "ACCEPTED": "Zaakceptowany",
       "ON_WAY": "W drodze",
-      "ON_SITE": "Na miejscu",
+      "ON_SITE": "Na załadunku",
+      "ON_SITE_UNLOADING": "Na rozładunku",
       "LOADED": "Załadowany",
       "DELIVERED": "Dostarczony",
       "NONE": "Brak trasy"
@@ -526,7 +527,9 @@
       "loginCodeExpires": "Jednorazowy, ważny do {time}.",
       "loginCodeCopy": "Kopiuj",
       "loginCodeCopied": "Kod skopiowany",
-      "loginCodeError": "Nie udało się utworzyć kodu logowania"
+      "loginCodeError": "Nie udało się utworzyć kodu logowania",
+      "saveError": "Nie udało się zapisać zmian",
+      "namePlaceholder": "Imię"
     },
     "rating": {
       "overallTitle": "Ocena ogólna",

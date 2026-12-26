@@ -12,10 +12,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { StatusBadge } from "@/components/status-badge";
 import { useUpdateTruck, type Truck } from "@/hooks/use-trucks";
-import { useUpdateTripStatus, type TripStatus } from "@/hooks/use-trips";
+import { useUpdateTripStatus } from "@/hooks/use-trips";
 import { useUser } from "@/store/auth";
 import { cn } from "@/lib/utils";
 import { REPAIR_BADGE_CLASS, STATUS_STRIPE_CLASS } from "@/lib/status-tone";
+import { TRIP_STAGES, tripStage, type TripStage } from "@/lib/trip-stage";
 
 /** Truck is marked as under repair (an independent flag on Truck.status). */
 export const isRepair = (truck: Pick<Truck, "status">) => truck.status === "REPAIR";
@@ -30,21 +31,14 @@ export const REPAIR_ROW_CLASS =
  */
 export function truckStripeClass(truck: Pick<Truck, "status" | "trips">): string {
   if (isRepair(truck)) return STATUS_STRIPE_CLASS.REPAIR;
-  return STATUS_STRIPE_CLASS[truck.trips?.[0]?.status ?? "NONE"];
+  const trip = truck.trips?.[0];
+  return STATUS_STRIPE_CLASS[trip ? tripStage(trip) : "NONE"];
 }
 
 /** Repair without a trip: the badge says «Ремонт» and the card goes red. */
 export const isIdleRepair = (truck: Pick<Truck, "status" | "trips">) =>
   isRepair(truck) && !truck.trips?.[0];
 
-const TRIP_STATUSES: TripStatus[] = [
-  "ASSIGNED",
-  "ACCEPTED",
-  "ON_WAY",
-  "ON_SITE",
-  "LOADED",
-  "DELIVERED",
-];
 const REPAIR_ROLES = ["MANAGER", "TEAMLEAD", "ADMIN"];
 
 /** Crossed screwdriver + wrench («tools», Material Design Icons, Apache-2.0). */
@@ -78,14 +72,15 @@ export function TruckStatusBadge({
   const updateTruck = useUpdateTruck();
   const updateTrip = useUpdateTripStatus(truck.id);
   const trip = truck.trips?.[0];
+  const stage = trip ? tripStage(trip) : null;
   const repair = isRepair(truck);
   const canRepair = REPAIR_ROLES.includes(user?.role ?? "");
   const setRepair = (on: boolean) =>
     updateTruck.mutate({ id: truck.id, data: { status: on ? "REPAIR" : "AVAILABLE" } });
-  const setTripStatus = (status: TripStatus) => {
-    if (!trip || status === trip.status) return;
+  const setTripStage = (next: TripStage) => {
+    if (!trip || next === stage) return;
     updateTrip.mutate(
-      { id: trip.id, status },
+      { id: trip.id, stage: next },
       {
         onSettled: () => {
           void qc.invalidateQueries({ queryKey: ["trucks"] });
@@ -96,10 +91,10 @@ export function TruckStatusBadge({
   };
 
   // Repair without a trip → the badge itself says «Ремонт».
-  const label = trip ? tTrip(trip.status) : repair ? tTruck("REPAIR") : tTruck("AVAILABLE");
+  const label = stage ? tTrip(stage) : repair ? tTruck("REPAIR") : tTruck("AVAILABLE");
   const badge = (
     <StatusBadge
-      status={trip?.status ?? "NONE"}
+      status={stage ?? "NONE"}
       className={!trip && repair ? REPAIR_BADGE_CLASS : undefined}
     >
       {label}
@@ -128,14 +123,14 @@ export function TruckStatusBadge({
             onClick={(e) => e.stopPropagation()}
           >
             {trip &&
-              TRIP_STATUSES.map((s) => (
+              TRIP_STAGES.map((s) => (
                 <DropdownMenuItem
                   key={s}
-                  onSelect={() => setTripStatus(s)}
+                  onSelect={() => setTripStage(s)}
                   className="justify-between"
                 >
                   {tTrip(s)}
-                  {s === trip.status && <Check className="h-4 w-4" />}
+                  {s === stage && <Check className="h-4 w-4" />}
                 </DropdownMenuItem>
               ))}
             {trip && <DropdownMenuSeparator />}
@@ -184,8 +179,9 @@ export function RepairMark({ className }: { className?: string }) {
 }
 
 /** Sort key for a status column: free → trip progress; repair after the rest. */
-const PROGRESS = ["NONE", "ASSIGNED", "ACCEPTED", "ON_WAY", "ON_SITE", "LOADED"];
+const PROGRESS: string[] = ["NONE", ...TRIP_STAGES];
 export function truckStatusRank(truck: Pick<Truck, "status" | "trips">): number {
-  const p = PROGRESS.indexOf(truck.trips?.[0]?.status ?? "NONE");
+  const trip = truck.trips?.[0];
+  const p = PROGRESS.indexOf(trip ? tripStage(trip) : "NONE");
   return (isRepair(truck) ? 10 : 0) + Math.max(p, 0);
 }

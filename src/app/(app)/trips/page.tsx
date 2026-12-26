@@ -46,7 +46,6 @@ import {
   tripLoadingDate,
   TRIP_STATUS_COLORS,
   type Trip,
-  type TripStatus,
 } from "@/hooks/use-trips";
 import { openDoc, downloadDoc } from "@/lib/doc-helpers";
 import { useDocumentsByTrip } from "@/hooks/use-documents";
@@ -56,6 +55,7 @@ import { useAuthStore } from "@/store/auth";
 import { useConfirm } from "@/components/confirm-dialog";
 import { SortableHead } from "@/components/sortable-head";
 import { useTableSort } from "@/lib/use-table-sort";
+import { TRIP_STAGES, tripStage } from "@/lib/trip-stage";
 
 function StopsCell({ stops }: { stops: Trip["stops"] }) {
   if (stops.length === 0)
@@ -155,15 +155,6 @@ function DocsDropdown({ trip }: { trip: Trip }) {
 
 const COLS = 8;
 
-// Status column sorts in the trip's lifecycle order, not alphabetically.
-const TRIP_STATUS_ORDER: TripStatus[] = [
-  "ASSIGNED",
-  "ACCEPTED",
-  "ON_WAY",
-  "ON_SITE",
-  "LOADED",
-  "DELIVERED",
-];
 
 export default function TripsPage() {
   const t = useTranslations("trips");
@@ -253,7 +244,8 @@ export default function TripsPage() {
   } = useTableSort("trips", filtered, {
     order: (tr) => tr.orderNumber,
     date: (tr) => tripLoadingDate(tr) ?? tr.createdAt.slice(0, 10),
-    status: (tr) => TRIP_STATUS_ORDER.indexOf(tr.status),
+    // In the trip's lifecycle order, not alphabetically.
+    status: (tr) => TRIP_STAGES.indexOf(tripStage(tr)),
     truck: (tr) => tr.truck.plate,
     driver: (tr) => fullName(tr.driver),
     manager: (tr) => fullName(tr.manager),
@@ -417,12 +409,12 @@ export default function TripsPage() {
                           className={
                             trip.deletedAt
                               ? "text-muted-foreground"
-                              : TRIP_STATUS_COLORS[trip.status]
+                              : TRIP_STATUS_COLORS[tripStage(trip)]
                           }
                         >
                           {trip.deletedAt
                             ? t("deletedBadge")
-                            : tStatus(trip.status)}
+                            : tStatus(tripStage(trip))}
                         </Badge>
                       </TableCell>
 

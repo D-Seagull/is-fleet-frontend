@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Check,
   X,
+  Pencil,
   MoreHorizontal,
 } from "lucide-react";
 import {
@@ -48,7 +49,13 @@ import {
   useDriverRatings,
   useUpsertDriverRating,
   useUpdateDriver,
+  type Language,
 } from "@/hooks/use-drivers";
+import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/api-error";
+
+// The languages the driver app's UI is translated into (is-driver/lib/i18n.ts).
+const DRIVER_APP_LANGUAGES: Language[] = ["UK", "EN", "PL", "LT", "RU"];
 import { useTrucks } from "@/hooks/use-trucks";
 import { useAuthStore } from "@/store/auth";
 import { LoginCodeButton } from "./login-code-button";
@@ -256,6 +263,7 @@ function RatingTab({ driverId }: { driverId: string }) {
 function DriverDetailContent({ id }: { id: string }) {
   const t = useTranslations("drivers.detail");
   const tLangs = useTranslations("common.languages");
+  const tCommon = useTranslations("common.actions");
   const tTruckStatus = useTranslations("common.truckStatus");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -269,6 +277,11 @@ function DriverDetailContent({ id }: { id: string }) {
   const { data: trucks } = useTrucks();
   const { data: ratingsData } = useDriverRatings(id);
 
+  // Editable name.
+  const serverName = driver ? fullName(driver) || "" : "";
+  // Shown as text with a pencil; the input appears only after the click.
+  const [name, setName] = useState(serverName);
+  const [editingName, setEditingName] = useState(false);
   const [phone, setPhone] = useState("");
   const [phoneDirty, setPhoneDirty] = useState(false);
 
@@ -419,9 +432,83 @@ function DriverDetailContent({ id }: { id: string }) {
 
                 <div className="flex flex-1 flex-col gap-4">
                   <div className="flex items-center gap-4">
-                    <h2 className="text-2xl font-semibold">
-                      {fullName(driver) || "—"}
-                    </h2>
+                    {/* Name — pencil opens the input */}
+                    {editingName ? (
+                      <form
+                        className="flex items-center gap-2 max-w-md flex-1"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const trimmed = name.trim();
+                          if (!trimmed || updateDriver.isPending) return;
+                          if (trimmed === serverName) {
+                            setEditingName(false);
+                            return;
+                          }
+                          const parts = trimmed.split(/\s+/);
+                          const firstName = parts.shift() ?? "";
+                          const lastName = parts.length > 0 ? parts.join(" ") : null;
+                          try {
+                            await updateDriver.mutateAsync({ firstName, lastName });
+                            setEditingName(false);
+                          } catch (err) {
+                            toast.error(apiErrorMessage(err, t("saveError")));
+                          }
+                        }}
+                      >
+                        <Input
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setEditingName(false);
+                          }}
+                          placeholder={t("namePlaceholder")}
+                          className="text-xl font-semibold h-9"
+                          autoFocus
+                        />
+                        <Button
+                          type="submit"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 shrink-0"
+                          disabled={updateDriver.isPending || !name.trim()}
+                          aria-label={tCommon("save")}
+                        >
+                          {updateDriver.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Check className="h-4 w-4 text-green-600" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 shrink-0"
+                          onClick={() => setEditingName(false)}
+                          aria-label={tCommon("cancel")}
+                        >
+                          <X className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </form>
+                    ) : (
+                      <div className="flex items-center gap-1 min-w-0">
+                        <h2 className="text-2xl font-semibold truncate">
+                          {serverName || "—"}
+                        </h2>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 shrink-0"
+                          onClick={() => {
+                            setName(serverName);
+                            setEditingName(true);
+                          }}
+                          aria-label={tCommon("edit")}
+                        >
+                          <Pencil className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </div>
+                    )}
                     <Badge
                       variant="outline"
                       className={
@@ -496,9 +583,36 @@ function DriverDetailContent({ id }: { id: string }) {
                         <p className="text-sm text-muted-foreground">
                           {t("languageField")}
                         </p>
-                        <p className="font-medium">
-                          {tLangs(driver.language)}
-                        </p>
+                        {/* The driver app follows this language (live, via
+                            profileUpdated) — only offer the ones it is
+                            translated into, plus a legacy value if set. */}
+                        <Select
+                          value={driver.language ?? "EN"}
+                          onValueChange={(v) =>
+                            updateDriver.mutate(
+                              { language: v as Language },
+                              {
+                                onError: (err) =>
+                                  toast.error(apiErrorMessage(err, t("saveError"))),
+                              },
+                            )
+                          }
+                          disabled={updateDriver.isPending}
+                        >
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(DRIVER_APP_LANGUAGES.includes(driver.language)
+                              ? DRIVER_APP_LANGUAGES
+                              : [...DRIVER_APP_LANGUAGES, driver.language]
+                            ).map((l) => (
+                              <SelectItem key={l} value={l}>
+                                {tLangs(l)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
 

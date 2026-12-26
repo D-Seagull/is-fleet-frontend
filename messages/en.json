@@ -35,7 +35,8 @@
       "ASSIGNED": "Assigned",
       "ACCEPTED": "Accepted",
       "ON_WAY": "On Way",
-      "ON_SITE": "On Site",
+      "ON_SITE": "At loading",
+      "ON_SITE_UNLOADING": "At unloading",
       "LOADED": "Loaded",
       "DELIVERED": "Delivered",
       "NONE": "No trip"
@@ -526,7 +527,9 @@
       "loginCodeExpires": "Single-use, valid until {time}.",
       "loginCodeCopy": "Copy",
       "loginCodeCopied": "Code copied",
-      "loginCodeError": "Couldn't create a login code"
+      "loginCodeError": "Couldn't create a login code",
+      "saveError": "Couldn't save changes",
+      "namePlaceholder": "Name"
     },
     "rating": {
       "overallTitle": "Overall Rating",

@@ -35,7 +35,8 @@
       "ASSIGNED": "Priskirtas",
       "ACCEPTED": "Priimtas",
       "ON_WAY": "Kelyje",
-      "ON_SITE": "Vietoje",
+      "ON_SITE": "Pakrovime",
+      "ON_SITE_UNLOADING": "Iškrovime",
       "LOADED": "Pakrautas",
       "DELIVERED": "Pristatytas",
       "NONE": "Nėra reiso"
@@ -526,7 +527,9 @@
       "loginCodeExpires": "Vienkartinis, galioja iki {time}.",
       "loginCodeCopy": "Kopijuoti",
       "loginCodeCopied": "Kodas nukopijuotas",
-      "loginCodeError": "Nepavyko sukurti prisijungimo kodo"
+      "loginCodeError": "Nepavyko sukurti prisijungimo kodo",
+      "saveError": "Nepavyko išsaugoti pakeitimų",
+      "namePlaceholder": "Vardas"
     },
     "rating": {
       "overallTitle": "Bendras įvertinimas",
