@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { StatusDot } from "@/components/status-dot";
 import { useTrucks } from "@/hooks/use-trucks";
+import { tripStage } from "@/lib/trip-stage";
 import {
   useAssignTruck,
   type TargetTruckBusy,
@@ -311,7 +312,7 @@ export function ReassignTruckDialog({
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {conflict.trip.driverName || "—"} ·{" "}
-                {tStatus(conflict.trip.status)}
+                {tStatus(tripStage(conflict.trip))}
               </p>
             </div>
 

@@ -11,6 +11,7 @@ import { useAuthStore } from "@/store/auth";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { TRIP_STATUS_CLASS } from "@/lib/status-tone";
+import { stageFields, TRIP_STAGES, type TripStage } from "@/lib/trip-stage";
 import {
   flattenInfinitePages,
   patchInfiniteMessage,
@@ -37,24 +38,13 @@ export const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
   DELIVERED: "Delivered",
 };
 
-/** Ordered status keys — iterate this for selects instead of Object.keys
- *  (avoids depending on the label record once labels move to i18n). */
-export const TRIP_STATUS_KEYS: TripStatus[] = [
-  "ASSIGNED",
-  "ACCEPTED",
-  "ON_WAY",
-  "ON_SITE",
-  "LOADED",
-  "DELIVERED",
-];
-
-/** Badge colours per trip status — one colour per status, lib/status-tone. */
+/** Badge colours per trip stage — one colour per status, lib/status-tone. */
 export const TRIP_STATUS_COLORS = Object.fromEntries(
-  TRIP_STATUS_KEYS.map((status) => [
-    status,
-    `${TRIP_STATUS_CLASS[status]} rounded-full font-semibold`,
+  TRIP_STAGES.map((stage) => [
+    stage,
+    `${TRIP_STATUS_CLASS[stage]} rounded-full font-semibold`,
   ]),
-) as Record<TripStatus, string>;
+) as Record<TripStage, string>;
 
 export interface TripStop {
   id: string;
@@ -85,6 +75,8 @@ export interface Trip {
   id: string;
   title: string;
   status: TripStatus;
+  /** With ON_SITE: at the unloading place (else at loading) — lib/trip-stage. */
+  atUnloading?: boolean;
   truckId: string;
   driverId: string;
   managerId: string;
@@ -460,17 +452,17 @@ export function useUpdateTripStatus(truckId: string) {
   const queryClient = useQueryClient();
   const key = ["trips-by-truck", truckId];
   return useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: TripStatus }) => {
-      const res = await api.patch(`/trips/${id}/status`, { status });
+    mutationFn: async ({ id, stage }: { id: string; stage: TripStage }) => {
+      const res = await api.patch(`/trips/${id}/status`, stageFields(stage));
       return res.data as Trip;
     },
     // Optimistic — the badge re-colours and re-sections instantly instead of
     // waiting for the server round-trip.
-    onMutate: async ({ id, status }) => {
+    onMutate: async ({ id, stage }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const prev = queryClient.getQueryData<Trip[]>(key);
       queryClient.setQueryData<Trip[]>(key, (old) =>
-        old?.map((t) => (t.id === id ? { ...t, status } : t)),
+        old?.map((t) => (t.id === id ? { ...t, ...stageFields(stage) } : t)),
       );
       return { prev };
     },
@@ -536,6 +528,7 @@ export interface TargetTruckBusy {
     title: string;
     orderNumber: string | null;
     status: TripStatus;
+    atUnloading?: boolean;
     driverName: string;
   };
 }

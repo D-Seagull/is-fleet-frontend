@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { TRIP_STATUS_CLASS } from "@/lib/status-tone";
-import type { TripStatus } from "@/hooks/use-trips";
+import type { TripStage } from "@/lib/trip-stage";
 
 /**
  * A trip's status as a pill in that status's own colour (lib/status-tone) —
@@ -11,7 +11,7 @@ export function StatusBadge({
   className,
   children,
 }: {
-  status: TripStatus | "NONE";
+  status: TripStage | "NONE";
   className?: string;
   /** The label — the caller translates it. */
   children: React.ReactNode;

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { type Trip } from "@/hooks/use-trips";
+import { tripStage } from "@/lib/trip-stage";
 import { ACTIVE_STATUSES } from "./constants";
 import { shortenTripTitle } from "./utils";
 
@@ -121,7 +122,7 @@ export function TripCombobox({
                     )}
                   </span>
                   <span className="text-xs text-muted-foreground ml-2 shrink-0">
-                    {tr.deletedAt ? tTrips("deletedBadge") : tStatus(tr.status)}
+                    {tr.deletedAt ? tTrips("deletedBadge") : tStatus(tripStage(tr))}
                   </span>
                   <Check
                     className={cn(

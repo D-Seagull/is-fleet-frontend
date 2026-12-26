@@ -40,13 +40,12 @@ import {
   useDeleteTrip,
   useRestoreTrip,
   TRIP_STATUS_COLORS,
-  TRIP_STATUS_KEYS,
   type Trip,
-  type TripStatus,
   type StopType,
 } from "@/hooks/use-trips";
 import { useAuthStore } from "@/store/auth";
 import { useConfirm } from "@/components/confirm-dialog";
+import { TRIP_STAGES, tripStage, type TripStage } from "@/lib/trip-stage";
 import {
   StopRow,
   InsertStopButton,
@@ -312,9 +311,9 @@ export function TripInfoCard({
               ) : (
                 <>
               <Select
-                value={trip.status}
+                value={tripStage(trip)}
                 onValueChange={(v) =>
-                  updateStatus.mutate({ id: trip.id, status: v as TripStatus })
+                  updateStatus.mutate({ id: trip.id, stage: v as TripStage })
                 }
               >
                 {/* The status pill is the trigger: the select's own chevron
@@ -322,15 +321,15 @@ export function TripInfoCard({
                 <span
                   className={cn(
                     "inline-flex rounded-full",
-                    TRIP_STATUS_COLORS[trip.status],
+                    TRIP_STATUS_COLORS[tripStage(trip)],
                   )}
                 >
                   <SelectTrigger className="h-6 w-auto gap-1 rounded-full border-0 bg-transparent px-2.5 py-0 text-xs font-semibold shadow-none focus:ring-0 data-[size=default]:h-6 dark:bg-transparent dark:hover:bg-transparent [&_svg]:!text-current [&_svg]:opacity-80">
-                    {tStatus(trip.status)}
+                    {tStatus(tripStage(trip))}
                   </SelectTrigger>
                 </span>
                 <SelectContent>
-                  {TRIP_STATUS_KEYS.map((s) => (
+                  {TRIP_STAGES.map((s) => (
                     <SelectItem key={s} value={s}>
                       {tStatus(s)}
                     </SelectItem>
