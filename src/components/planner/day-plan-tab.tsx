@@ -177,12 +177,10 @@ function ParkingFields({
   const name = value.name.trim();
   const address = value.address.trim();
   const coords = value.coords.trim();
-  const saved = parkings.find((p) => p.name === name);
+  // Two companies may have places of the same name.
   const changed =
     !!name &&
-    (!saved ||
-      (saved.coords ?? "") !== coords ||
-      (saved.address ?? "") !== address);
+    !parkings.some((p) => p.name === name && (p.coords ?? "") === coords && (p.address ?? "") === address);
   const map = coords || name ? mapsUrl(coords || name) : null;
 
   return (
@@ -253,7 +251,11 @@ function ParkingFields({
                   saveParking.mutate(
                     { name, address: address || null, coords: coords || null, guarded: value.guarded },
                     {
-                      onSuccess: () => toast.success(t("parkingSaved")),
+                      // Somebody's place on the same spot comes back under its own name.
+                      onSuccess: (p) => {
+                        onChange({ name: p.name, coords: p.coords ?? "", address: p.address ?? "" });
+                        toast.success(t("parkingSaved"));
+                      },
                       onError: () => toast.error(t("failed")),
                     },
                   );

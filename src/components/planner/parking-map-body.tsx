@@ -256,7 +256,7 @@ function SaveForm({
   );
 }
 
-/** The company's comment about a place: the text, and a form to change it. */
+/** The comment about a place, for all companies: the text, and a form to change it. */
 function PlaceNote({ note, disabled, onSave }: { note: string; disabled: boolean; onSave: (note: string) => Promise<boolean> }) {
   const t = useTranslations("planner.parkingMap");
   const tActions = useTranslations("common.actions");
@@ -354,7 +354,7 @@ export function RouteStatus({ trip: { route, routing, line } }: { trip: TripRout
 /**
  * The map with parkings along a route, everything else in cards over it:
  * filters on top, the chosen place below, the list on the right.
- * Places the company saved are "confirmed".
+ * Places people saved are "confirmed", for all companies.
  */
 export function ParkingMapBody({
   trip,
@@ -381,8 +381,8 @@ export function ParkingMapBody({
   const update = useUpdatePlace();
   const save = useSavePlace();
   /**
-   * What the person says about a place. One nobody has saved yet becomes the
-   * company's own by that: the OSM copy is shared and refreshed, not ours to edit.
+   * What the person says about a place. One nobody has saved yet becomes a
+   * confirmed one by that: the OSM copy is refreshed, not ours to edit.
    */
   const tell = async (p: MapPlace, said: Partial<PlaceFacts>): Promise<boolean> => {
     try {
@@ -410,7 +410,7 @@ export function ParkingMapBody({
   const telling = update.isPending || save.isPending;
   const confirm = useConfirm();
   const del = useDeleteParking();
-  /** Out of the company's list; a place from the shared copy stays, unconfirmed. */
+  /** Out of the list of all companies; a place from the shared copy stays, unconfirmed. */
   const erase = async (p: MapPlace) => {
     if (!p.savedId || del.isPending) return;
     const sure = await confirm({
@@ -471,9 +471,9 @@ export function ParkingMapBody({
   }, [near]);
   const places = useMemo(() => filterPlaces(near, filter), [near, filter]);
   const selected = places.find((p) => p.id === selectedId) ?? null;
-  /** The company's parking whose sign was right-clicked. */
+  /** The parking whose sign was right-clicked, if this person may delete it. */
   const menuPlace = menu
-    ? places.find((p) => p.savedId && p.lat === menu.at[0] && p.lng === menu.at[1])
+    ? places.find((p) => p.canDelete && p.lat === menu.at[0] && p.lng === menu.at[1])
     : undefined;
   const index = selected ? places.indexOf(selected) : -1;
   const shown = places.slice(0, Math.max(limit, index + 1));
@@ -847,7 +847,7 @@ export function ParkingMapBody({
                           {t("savePlace")}
                         </button>
                       )}
-                      {selected.savedId && (
+                      {selected.canDelete && (
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 text-destructive hover:underline"

@@ -738,7 +738,7 @@
     "parkingMap": {
       "deletePlace": "Delete parking",
       "deleteTitle": "Delete the parking?",
-      "deleteText": "“{name}” will disappear from the whole company's list. If the place is also in the shared data, it stays on the map as unconfirmed.",
+      "deleteText": "“{name}” will disappear from the shared list for all companies. If the place is in OpenStreetMap, it stays on the map as unconfirmed.",
       "deleted": "Parking deleted",
       "deleteFailed": "Couldn't delete the parking",
       "placeFailed": "Couldn't save the parking",
@@ -746,7 +746,7 @@
       "copyCoords": "Copy coordinates",
       "coordsCopied": "Copied: {coords}",
       "note": "Comment",
-      "notePlaceholder": "E.g. narrow entrance, full after 20:00",
+      "notePlaceholder": "All companies see it. E.g. narrow entrance, full after 20:00",
       "addNote": "Add a comment",
       "editNote": "Edit the comment",
       "filters": "More",

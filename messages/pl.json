@@ -738,7 +738,7 @@
     "parkingMap": {
       "deletePlace": "Usuń parking",
       "deleteTitle": "Usunąć parking?",
-      "deleteText": "„{name}” zniknie z listy całej firmy. Jeśli to miejsce jest też we wspólnej bazie, zostanie na mapie jako niepotwierdzone.",
+      "deleteText": "„{name}” zniknie ze wspólnej bazy dla wszystkich firm. Jeśli to miejsce jest w OpenStreetMap, zostanie na mapie jako niepotwierdzone.",
       "deleted": "Parking usunięty",
       "deleteFailed": "Nie udało się usunąć parkingu",
       "placeFailed": "Nie udało się zapisać parkingu",
@@ -746,7 +746,7 @@
       "copyCoords": "Kopiuj współrzędne",
       "coordsCopied": "Skopiowano: {coords}",
       "note": "Komentarz",
-      "notePlaceholder": "Np. wąski wjazd, po 20:00 brak miejsc",
+      "notePlaceholder": "Widzą wszystkie firmy. Np. wąski wjazd, po 20:00 brak miejsc",
       "addNote": "Dodaj komentarz",
       "editNote": "Zmień komentarz",
       "filters": "Więcej",

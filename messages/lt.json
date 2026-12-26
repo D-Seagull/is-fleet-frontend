@@ -738,7 +738,7 @@
     "parkingMap": {
       "deletePlace": "Ištrinti aikštelę",
       "deleteTitle": "Ištrinti aikštelę?",
-      "deleteText": "„{name}“ dings iš visos įmonės sąrašo. Jei vieta yra ir bendroje bazėje, ji liks žemėlapyje nepatvirtinta.",
+      "deleteText": "„{name}“ dings iš bendros visų įmonių bazės. Jei vieta yra „OpenStreetMap“, ji liks žemėlapyje nepatvirtinta.",
       "deleted": "Aikštelė ištrinta",
       "deleteFailed": "Nepavyko ištrinti aikštelės",
       "placeFailed": "Nepavyko išsaugoti aikštelės",
@@ -746,7 +746,7 @@
       "copyCoords": "Kopijuoti koordinates",
       "coordsCopied": "Nukopijuota: {coords}",
       "note": "Komentaras",
-      "notePlaceholder": "Pvz., siauras įvažiavimas, po 20:00 vietų nėra",
+      "notePlaceholder": "Mato visos įmonės. Pvz., siauras įvažiavimas, po 20:00 vietų nėra",
       "addNote": "Pridėti komentarą",
       "editNote": "Keisti komentarą",
       "filters": "Daugiau",

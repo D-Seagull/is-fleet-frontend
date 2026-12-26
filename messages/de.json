@@ -738,7 +738,7 @@
     "parkingMap": {
       "deletePlace": "Parkplatz löschen",
       "deleteTitle": "Parkplatz löschen?",
-      "deleteText": "„{name}“ verschwindet aus der Liste der ganzen Firma. Ist der Ort auch in den gemeinsamen Daten, bleibt er unbestätigt auf der Karte.",
+      "deleteText": "„{name}“ verschwindet aus der gemeinsamen Liste für alle Firmen. Ist der Ort in OpenStreetMap, bleibt er unbestätigt auf der Karte.",
       "deleted": "Parkplatz gelöscht",
       "deleteFailed": "Parkplatz konnte nicht gelöscht werden",
       "placeFailed": "Parkplatz konnte nicht gespeichert werden",
@@ -746,7 +746,7 @@
       "copyCoords": "Koordinaten kopieren",
       "coordsCopied": "Kopiert: {coords}",
       "note": "Kommentar",
-      "notePlaceholder": "Z. B. enge Einfahrt, nach 20:00 Uhr voll",
+      "notePlaceholder": "Für alle Firmen sichtbar. Z. B. enge Einfahrt, ab 20:00 voll",
       "addNote": "Kommentar hinzufügen",
       "editNote": "Kommentar ändern",
       "filters": "Mehr",

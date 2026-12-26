@@ -42,10 +42,11 @@ export const CATEGORY_COLOR: Record<Category, string> = {
 export interface MapPlace {
   id: string;
   category: Category;
-  /** Saved by the company's people, not just found in OSM. */
+  /** Saved by people (of any company), not just found in OSM. */
   confirmed: boolean;
   /** Row of the saved parking, when confirmed. */
   savedId: string | null;
+  canDelete: boolean;
   /** A rest area or lay-by: OSM doesn't say that trucks may stop. */
   restArea: boolean;
   lat: number;
@@ -57,7 +58,7 @@ export interface MapPlace {
   guarded: boolean;
   amenities: string[];
   openingHours: string | null;
-  /** The company's comment. */
+  /** People's comment. */
   note: string;
   /** From the route, and along it from the start (km). */
   offKm: number;
@@ -108,6 +109,7 @@ const fromRoad = (p: RoadPlace): MapPlace => ({
   category: categoryOf(p),
   confirmed: false,
   savedId: null,
+  canDelete: false,
   restArea: p.kind === "REST_AREA",
   lat: p.lat,
   lng: p.lng,
@@ -163,6 +165,7 @@ export function placesNear(
       category: categoryOf({ kind: s.kind, fee }),
       confirmed: true,
       savedId: s.id,
+      canDelete: !!s.canDelete,
       restArea: false,
       lat: at[0],
       lng: at[1],
