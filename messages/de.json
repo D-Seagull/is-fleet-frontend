@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "team": {
+      "scope": "Team",
+      "whole": "Ganzes Team",
+      "everyone": "Alle Manager",
+      "pick": "Wessen Fahrzeuge anzeigen",
+      "search": "Manager suchen…",
+      "notFound": "Niemand gefunden",
+      "me": "Ich",
+      "none": "Ohne Manager",
+      "manager": "Manager: {name}",
+      "trucks": "{count, plural, one {# Fahrzeug} other {# Fahrzeuge}}",
+      "free": "{count} frei",
+      "late": "{count} verspätet",
+      "empty": "Ihr Team hat noch keine Fahrzeuge.",
+      "emptyManager": "Dieser Manager hat keine Fahrzeuge."
+    },
     "memo": {
       "title": "Notiz für mich",
       "hint": "nur für Sie sichtbar",

@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
+import type { PlannerPick } from "@/lib/planner-scope";
 import { columnForStatus, loadedAfter, type Board, type BoardColumn, type BoardScope, type BoardTruck } from "@/lib/planner";
 import type { TripStatus } from "@/hooks/use-trips";
 import type { DayPlan, SavedParking } from "@/lib/day-plan";
@@ -53,11 +54,18 @@ export function usePlannerBoard(scope: BoardScope) {
  * ["trucks", "planner"] too, so trip changes and sent plans refresh it.
  */
 /** `days` null = up to the end of the week of the queue's last day (server decides). */
-export function usePlannerCalendar(scope: BoardScope, from: string, days: number | null, enabled = true) {
+export function usePlannerCalendar(
+  { scope, managerId }: PlannerPick,
+  from: string,
+  days: number | null,
+  enabled = true,
+) {
   return useQuery<CalendarData>({
-    queryKey: ["trucks", "planner", "calendar", scope, from, days],
+    queryKey: ["trucks", "planner", "calendar", scope, managerId, from, days],
     queryFn: async () => {
-      const res = await api.get("/planner/calendar", { params: { scope, from, ...(days && { days }) } });
+      const res = await api.get("/planner/calendar", {
+        params: { scope, from, ...(managerId && { managerId }), ...(days && { days }) },
+      });
       return res.data;
     },
     enabled,

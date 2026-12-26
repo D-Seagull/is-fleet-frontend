@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
-import { CalendarCheck, CalendarClock, Check, ChevronDown, FileText, MessageSquare, Mic, Plus, Square, SquareCheck } from "lucide-react";
+import { CalendarCheck, CalendarClock, Check, ChevronDown, FileText, MessageSquare, Mic, Plus, Square, SquareCheck, UserRound } from "lucide-react";
 import type { PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import { fullName } from "@/lib/format";
@@ -68,6 +68,7 @@ export function TruckCard({
   onPointerDown,
   onStatus,
   onRepair,
+  managerName,
 }: {
   /** Background class of the column's colour, for the stripe on the left. */
   accent?: string;
@@ -89,6 +90,8 @@ export function TruckCard({
   onStatus?: (status: TripStatus) => void;
   /** Mark under repair / back in work, in the same menu. */
   onRepair?: (on: boolean) => void;
+  /** Several managers' trucks on the board: whose this one is. */
+  managerName?: string;
 }) {
   const t = useTranslations("planner");
   const tStatus = useTranslations("common.tripStatus");
@@ -238,8 +241,17 @@ export function TruckCard({
         </span>
       )}
 
-      {(truck.trip?.late || truck.queued > 0 || idle || (truck.repair && truck.trip)) && (
+      {(managerName || truck.trip?.late || truck.queued > 0 || idle || (truck.repair && truck.trip)) && (
         <span className="flex flex-wrap gap-1">
+          {managerName && (
+            <span
+              title={t("team.manager", { name: managerName })}
+              className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium"
+            >
+              <UserRound className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate">{managerName}</span>
+            </span>
+          )}
           {truck.repair && truck.trip && (
             <span className="rounded-md bg-red-500/12 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-400">
               {tTruck("REPAIR")}

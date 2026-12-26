@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "team": {
+      "scope": "Zespół",
+      "whole": "Cały zespół",
+      "everyone": "Wszyscy menedżerowie",
+      "pick": "Czyje pojazdy pokazać",
+      "search": "Szukaj menedżera…",
+      "notFound": "Nikogo nie znaleziono",
+      "me": "Ja",
+      "none": "Bez menedżera",
+      "manager": "Menedżer: {name}",
+      "trucks": "{count, plural, one {# pojazd} few {# pojazdy} many {# pojazdów} other {# pojazdu}}",
+      "free": "{count, plural, one {# wolny} few {# wolne} many {# wolnych} other {# wolnych}}",
+      "late": "{count, plural, one {# spóźniony} few {# spóźnione} many {# spóźnionych} other {# spóźnionych}}",
+      "empty": "Twój zespół nie ma jeszcze pojazdów.",
+      "emptyManager": "Ten menedżer nie ma pojazdów."
+    },
     "memo": {
       "title": "Notatka dla siebie",
       "hint": "widzisz ją tylko Ty",

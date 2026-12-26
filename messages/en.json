@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "team": {
+      "scope": "Team",
+      "whole": "Whole team",
+      "everyone": "All managers",
+      "pick": "Whose trucks to show",
+      "search": "Search managers…",
+      "notFound": "Nobody found",
+      "me": "Me",
+      "none": "No manager",
+      "manager": "Manager: {name}",
+      "trucks": "{count, plural, one {# truck} other {# trucks}}",
+      "free": "{count} free",
+      "late": "{count} late",
+      "empty": "Your team has no trucks yet.",
+      "emptyManager": "This manager has no trucks."
+    },
     "memo": {
       "title": "Note to self",
       "hint": "only you can see it",

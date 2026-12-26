@@ -29,6 +29,8 @@ import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { useSidebar } from "@/components/ui/sidebar";
 import { PageSearch } from "@/components/page-search";
 import { TruckCard } from "@/components/planner/truck-card";
+import { ManagerPicker } from "@/components/planner/manager-picker";
+import { teamOf, trucksInPick, type PlannerPick } from "@/lib/planner-scope";
 import { ManagerStrip } from "@/components/planner/manager-strip";
 import { CalendarView } from "@/components/planner/calendar-view";
 import { enqueueMessage } from "@/lib/message-outbox";
@@ -136,12 +138,38 @@ export default function PlannerPage() {
   const t = useTranslations("planner");
   const router = useRouter();
   const { isMobile } = useSidebar();
-  const [scope, setScope] = useState<BoardScope>("my");
+  const me = useAuthStore((s) => s.user);
+  // A teamlead / admin gets the whole company once and narrows it here: the
+  // picker's counts need it anyway, and switching is instant.
+  const isLead = me?.role === "ADMIN" || me?.role === "TEAMLEAD";
+  const [picked, setPicked] = useState<PlannerPick | null>(null);
   // Board or calendar, remembered on this device.
   const view = useSyncExternalStore(subscribeView, readView, () => "board" as const);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const { data: board, isLoading } = usePlannerBoard(scope);
+  const boardScope: BoardScope = isLead ? "all" : picked?.scope === "all" ? "all" : "my";
+  const { data: board, isLoading: boardLoading } = usePlannerBoard(boardScope);
+  const { data: managers, isLoading: managersLoading } = useAssignableManagers(isLead);
+  const team = useMemo(() => teamOf(managers ?? [], me?.id), [managers, me?.id]);
+  const hasOwn = !isLead || !!board?.trucks.some((x) => x.manager?.id === me?.id);
+  // Own trucks first; a lead without any starts from everyone's.
+  const pick: PlannerPick =
+    picked && (picked.scope !== "my" || hasOwn) ? picked : { scope: hasOwn ? "my" : "all", managerId: null };
+  const { scope, managerId } = pick;
+  const isLoading = boardLoading || (scope === "team" && managersLoading);
+  const setScope = (s: PlannerPick["scope"]) => setPicked({ scope: s, managerId: null });
+  const scopeTrucks = useMemo(
+    () => (isLead ? trucksInPick(board?.trucks ?? [], { scope, managerId: null }, me?.id, team) : (board?.trucks ?? [])),
+    [isLead, board, scope, me?.id, team],
+  );
+  const trucks = useMemo(
+    () => (managerId ? scopeTrucks.filter((x) => x.manager?.id === managerId) : scopeTrucks),
+    [scopeTrucks, managerId],
+  );
+  // A teamlead picks from the team, an admin from the whole company.
+  const pickFrom = !isLead ? null : scope === "team" ? team : scope === "all" && me?.role === "ADMIN" ? managers : null;
+  /** Several managers at once: name them on the cards, group the calendar. */
+  const mixed = isLead && scope !== "my" && !managerId;
   const { data: unreadSummary } = useUnreadSummary();
   const { data: dmUnread } = useDmUnreadSummary();
   const tStatus = useTranslations("common.tripStatus");
@@ -150,10 +178,10 @@ export default function PlannerPage() {
   const shiftTripDates = useShiftTripDates();
   const deleteDraft = useDeleteDayPlanDraft();
   const confirm = useConfirm();
-  const moveStatus = useBoardStatusMove(scope);
-  const setScheduled = useSetScheduled(scope);
-  const setRepair = useSetRepair(scope);
-  const setCardOrder = useSetCardOrder(scope);
+  const moveStatus = useBoardStatusMove(boardScope);
+  const setScheduled = useSetScheduled(boardScope);
+  const setRepair = useSetRepair(boardScope);
+  const setCardOrder = useSetCardOrder(boardScope);
   const updateTruck = useUpdateTruck();
   // The new-task form, opened for one truck (drop on Planned / "+ task").
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
@@ -168,15 +196,9 @@ export default function PlannerPage() {
   // follows the live board.
   const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string; tripId?: string } | null>(null);
   const panelTruck = panel ? board?.trucks.find((x) => x.id === panel.truckId) ?? null : null;
-  const me = useAuthStore((s) => s.user);
   // A manager plans the trucks they manage; a teamlead / admin any of them
   // (same rule as the server).
-  const canPlan = (truck: BoardTruck) =>
-    (me?.role === "ADMIN" || me?.role === "TEAMLEAD" || truck.manager?.id === me?.id);
-
-  // Handing trucks to another manager by drag is a teamlead's job.
-  const canHandOver = me?.role === "ADMIN" || me?.role === "TEAMLEAD";
-  const { data: managers } = useAssignableManagers(canHandOver);
+  const canPlan = (truck: BoardTruck) => isLead || truck.manager?.id === me?.id;
 
   // Unread per truck, as on My Trucks: the live trip's chat, or — no trip —
   // the direct messages with its driver.
@@ -192,8 +214,8 @@ export default function PlannerPage() {
   }, [unreadSummary, dmUnread]);
 
   const columns = useMemo(
-    () => groupBoard(board?.trucks ?? [], query, unreadOf),
-    [board, query, unreadOf],
+    () => groupBoard(trucks, query, unreadOf),
+    [trucks, query, unreadOf],
   );
 
   const schedule = (truck: BoardTruck, on: boolean) =>
@@ -218,7 +240,7 @@ export default function PlannerPage() {
   function reorder(truck: BoardTruck, ref: string, side: "before" | "after") {
     const col = displayColumn(truck);
     // The whole column, not only what the search shows.
-    const ids = placeCard(groupBoard(board?.trucks ?? [], "", unreadOf)[col], col, truck.id, ref, side);
+    const ids = placeCard(groupBoard(trucks, "", unreadOf)[col], col, truck.id, ref, side);
     if (ids.length > 0) saveOrder(col, ids);
   }
 
@@ -293,10 +315,9 @@ export default function PlannerPage() {
       !!truck.trip && STATUS_ORDER.indexOf(status) < STATUS_ORDER.indexOf(truck.trip.status),
     );
 
-  const trucks = board?.trucks;
   const { dragged, over, onPointerDown } = useBoardDrag<BoardTruck, DropTarget>({
     targetAt: useCallback(
-      (truck, under, y) => dropTargetAt(truck, trucks ?? [], under, y),
+      (truck, under, y) => dropTargetAt(truck, trucks, under, y),
       [trucks],
     ),
     onDrop: (truck, target) => {
@@ -369,14 +390,15 @@ export default function PlannerPage() {
   }
 
   const calendarTrucks = useMemo(
-    () => (board?.trucks ?? []).filter((x) => matchesBoardTruck(x, query)),
-    [board, query],
+    () => trucks.filter((x) => matchesBoardTruck(x, query)),
+    [trucks, query],
   );
 
   return (
     <div className="flex h-full flex-col">
       <div className="relative flex flex-wrap items-center gap-3 border-b px-4 py-3 shrink-0">
-        {canHandOver && dragged && (
+        {/* Handing trucks to another manager by drag is a teamlead's job. */}
+        {isLead && dragged && (
           <ManagerStrip
             managers={managers ?? []}
             currentManagerId={dragged.manager?.id}
@@ -408,23 +430,36 @@ export default function PlannerPage() {
         <div
           role="group"
           aria-label={t("scopeLabel")}
-          className="flex rounded-lg border bg-muted p-0.5"
+          // A lead's choices depend on having own trucks: hold still until known.
+          className={cn("flex rounded-lg border bg-muted p-0.5", isLead && !board && "invisible")}
         >
-          {(["my", "all"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setScope(s)}
-              aria-pressed={scope === s}
-              className={cn(
-                "rounded-md px-3 py-1 text-sm transition-colors",
-                scope === s ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t(s === "my" ? "scopeMy" : "scopeAll")}
-            </button>
-          ))}
+          {(["my", "team", "all"] as const)
+            .filter((s) => (s === "my" ? hasOwn : s === "team" ? me?.role === "TEAMLEAD" : true))
+            .map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setScope(s)}
+                aria-pressed={scope === s}
+                className={cn(
+                  "rounded-md px-3 py-1 text-sm transition-colors",
+                  scope === s ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t(s === "my" ? "scopeMy" : s === "team" ? "team.scope" : "scopeAll")}
+              </button>
+            ))}
         </div>
+        {pickFrom && (
+          <ManagerPicker
+            allLabel={t(scope === "team" ? "team.whole" : "team.everyone")}
+            managers={pickFrom}
+            meId={me?.id}
+            trucks={scopeTrucks}
+            value={managerId}
+            onChange={(id) => setPicked({ scope, managerId: id })}
+          />
+        )}
         <PageSearch
           value={query}
           onChange={setQuery}
@@ -437,14 +472,15 @@ export default function PlannerPage() {
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
-      ) : (board?.trucks.length ?? 0) === 0 ? (
+      ) : trucks.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-          {t(scope === "my" ? "emptyMy" : "emptyAll")}
+          {t(managerId ? "team.emptyManager" : scope === "my" ? "emptyMy" : scope === "team" ? "team.empty" : "emptyAll")}
         </p>
       ) : view === "calendar" ? (
         <CalendarView
           trucks={calendarTrucks}
-          scope={scope}
+          pick={pick}
+          groupsFor={mixed ? me?.id : undefined}
           now={board!.now}
           today={board!.now.slice(0, 10)}
           canPlan={canPlan}
@@ -506,6 +542,13 @@ export default function PlannerPage() {
                         accent={COLUMN_DOT[col]}
                         truck={truck}
                         now={board!.now}
+                        managerName={
+                          mixed && truck.manager
+                            ? truck.manager.id === me?.id
+                              ? t("team.me")
+                              : fullName(truck.manager)
+                            : undefined
+                        }
                         unread={unreadOf(truck)}
                         selected={truck.id === panel?.truckId || truck.id === openId}
                         dragging={dragged?.id === truck.id}

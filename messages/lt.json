@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "team": {
+      "scope": "Komanda",
+      "whole": "Visa komanda",
+      "everyone": "Visi vadybininkai",
+      "pick": "Kieno vilkikus rodyti",
+      "search": "Ieškoti vadybininko…",
+      "notFound": "Nieko nerasta",
+      "me": "Aš",
+      "none": "Be vadybininko",
+      "manager": "Vadybininkas: {name}",
+      "trucks": "{count, plural, one {# vilkikas} few {# vilkikai} many {# vilkiko} other {# vilkikų}}",
+      "free": "{count, plural, one {# laisvas} few {# laisvi} many {# laisvo} other {# laisvų}}",
+      "late": "{count, plural, one {# vėluoja} other {# vėluoja}}",
+      "empty": "Jūsų komanda dar neturi vilkikų.",
+      "emptyManager": "Šis vadybininkas neturi vilkikų."
+    },
     "memo": {
       "title": "Pastaba sau",
       "hint": "matote tik jūs",

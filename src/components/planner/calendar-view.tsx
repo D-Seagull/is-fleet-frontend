@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
@@ -16,7 +16,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useBoardDrag } from "@/hooks/use-board-drag";
 import { useDragPan } from "@/hooks/use-drag-pan";
 import { usePlannerCalendar } from "@/hooks/use-planner";
-import type { BoardScope, BoardTruck } from "@/lib/planner";
+import type { BoardTruck } from "@/lib/planner";
+import { groupByManager, type ManagerGroup, type PlannerPick } from "@/lib/planner-scope";
 import {
   addDays,
   calendarDays,
@@ -46,6 +47,7 @@ import {
   type RowDrop,
 } from "@/components/planner/calendar-parts";
 import { IdleBadge } from "@/components/planner/idle-badge";
+import { TruckStats } from "@/components/planner/manager-picker";
 import { MemoButton } from "@/components/planner/truck-memo";
 import { SmallTruckRow, type SmallView } from "@/components/planner/calendar-small-row";
 
@@ -90,7 +92,8 @@ const HATCH = "repeating-linear-gradient(135deg, transparent 0 6px, var(--color-
  */
 export function CalendarView({
   trucks,
-  scope,
+  pick,
+  groupsFor,
   now,
   today,
   canPlan,
@@ -102,10 +105,13 @@ export function CalendarView({
   onDeleteDraft,
 }: {
   trucks: BoardTruck[];
-  scope: BoardScope;
-  /** "YYYY-MM-DD", the board's wall clock. */
+  /** Whose trucks these are. */
+  pick: PlannerPick;
+  /** My id: group the rows by manager, mine first. None = plain rows. */
+  groupsFor?: string;
   /** The board's wall clock, "YYYY-MM-DD HH:mm". */
   now: string;
+  /** Its date. */
   today: string;
   canPlan: (truck: BoardTruck) => boolean;
   onOpenPlan: (truck: BoardTruck, date: string) => void;
@@ -128,7 +134,7 @@ export function CalendarView({
   }));
   const from = range.from;
   const [focus, setFocus] = useState<string | null>(null);
-  const { data, isLoading, isFetching } = usePlannerCalendar(scope, from, range.days);
+  const { data, isLoading, isFetching } = usePlannerCalendar(pick, from, range.days);
   // The queue range comes from the server; a week until it answers.
   // (The small views show more days: past the queue's end there are no trips to load.)
   const [density, setDensity] = useState<Density>(readDensity);
@@ -270,10 +276,23 @@ export function CalendarView({
     [dragged, over],
   );
   const previewSpan = preview && tripSpan(preview);
-  const rows = useMemo(() => {
+  const [folded, setFolded] = useState<ReadonlySet<string | null>>(new Set());
+  const fold = (id: string | null) =>
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const sections = useMemo(() => {
     const trips = (data?.trips ?? []).map((x) => (x.id === preview?.id ? preview : x));
-    return trucks.map((truck) => ({ truck, row: calendarRow(truck.id, days, trips, data?.plans ?? []) }));
-  }, [trucks, days, data, preview]);
+    const shown = groupsFor
+      ? groupByManager(trucks, groupsFor).map((group) => ({ group, trucks: folded.has(group.id) ? [] : group.trucks }))
+      : [{ group: null, trucks }];
+    return shown.map(({ group, trucks: list }) => ({
+      group,
+      rows: list.map((truck) => ({ truck, row: calendarRow(truck.id, days, trips, data?.plans ?? []) })),
+    }));
+  }, [trucks, groupsFor, folded, days, data, preview]);
 
   const rowDrop = (truck: BoardTruck): RowDrop => {
     if (!dragged || dragged.truckId === truck.id) return null;
@@ -442,40 +461,83 @@ export function CalendarView({
               </div>
             ))}
 
-            {rows.map(({ truck, row }) => {
-              const shared = {
-                truck,
-                now,
-                truckCol,
-                bars: row.bars,
-                lanes: row.lanes,
-                dim,
-                setFocus,
-                onOpenTask: (tripId: string) => onOpenTask(truck, tripId),
-                onOpenMemo: canPlan(truck) ? () => onOpenMemo(truck) : undefined,
-                draggedId: dragged?.id,
-                previewing: !!preview,
-                drop: rowDrop(truck),
-                onTripDrag: startTripDrag,
-              };
-              return density === "full" ? (
-                <TruckRow
-                  key={truck.id}
-                  {...shared}
-                  cells={row.cells}
-                  span={count}
-                  today={today}
-                  canPlan={canPlan(truck)}
-                  onOpenPlan={(date) => onOpenPlan(truck, date)}
-                  onDeleteDraft={(date) => onDeleteDraft(truck, date)}
-                />
-              ) : (
-                <SmallTruckRow key={truck.id} {...shared} view={density} days={days} />
-              );
-            })}
+            {sections.map(({ group, rows }) => (
+              <Fragment key={group ? (group.id ?? "none") : "all"}>
+                {group && (
+                  <GroupHeader
+                    group={group}
+                    mine={group.id === groupsFor}
+                    open={!folded.has(group.id)}
+                    onToggle={() => fold(group.id)}
+                  />
+                )}
+                {rows.map(({ truck, row }) => {
+                  const shared = {
+                    truck,
+                    now,
+                    truckCol,
+                    bars: row.bars,
+                    lanes: row.lanes,
+                    dim,
+                    setFocus,
+                    onOpenTask: (tripId: string) => onOpenTask(truck, tripId),
+                    onOpenMemo: canPlan(truck) ? () => onOpenMemo(truck) : undefined,
+                    draggedId: dragged?.id,
+                    previewing: !!preview,
+                    drop: rowDrop(truck),
+                    onTripDrag: startTripDrag,
+                  };
+                  return density === "full" ? (
+                    <TruckRow
+                      key={truck.id}
+                      {...shared}
+                      cells={row.cells}
+                      span={count}
+                      today={today}
+                      canPlan={canPlan(truck)}
+                      onOpenPlan={(date) => onOpenPlan(truck, date)}
+                      onDeleteDraft={(date) => onDeleteDraft(truck, date)}
+                    />
+                  ) : (
+                    <SmallTruckRow key={truck.id} {...shared} view={density} days={days} />
+                  );
+                })}
+              </Fragment>
+            ))}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A manager's name over their trucks, with what needs an eye; folds the group. */
+function GroupHeader({
+  group,
+  mine,
+  open,
+  onToggle,
+}: {
+  group: ManagerGroup;
+  mine: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const t = useTranslations("planner.team");
+  return (
+    <div className="border-b bg-muted" style={{ gridColumn: "1 / -1" }}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        // Stays in view while the days scroll by.
+        className="sticky left-0 flex max-w-full items-center gap-2 px-2.5 py-1.5 text-left text-sm"
+      >
+        <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden="true" />
+        <b className="truncate font-semibold">{group.name ?? t(mine ? "me" : "none")}</b>
+        <span className="shrink-0 text-xs text-muted-foreground">{t("trucks", { count: group.trucks.length })}</span>
+        <TruckStats trucks={group.trucks} />
+      </button>
     </div>
   );
 }
