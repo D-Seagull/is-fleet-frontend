@@ -1434,7 +1434,41 @@
       "usersSearchPlaceholder": "Search by name, email, phone, role, ID…",
       "usersNoResults": "Nothing found",
       "colId": "ID",
-      "companyId": "Company ID"
+      "companyId": "Company ID",
+      "danger": {
+        "title": "Danger zone",
+        "body": "Removes the company from the database for good: people, trucks, trips, chats, documents and files. This can’t be undone. Meant for clearing demo firms — real clients get deactivated.",
+        "button": "Delete permanently…",
+        "needDeactivate": "Deactivate the company first",
+        "dialogTitle": "Delete “{name}” permanently?",
+        "dialogBody": "A dry run comes first: the server performs the delete and rolls it back — below is exactly what will go.",
+        "checking": "Checking what will be deleted…",
+        "willDelete": "Will be deleted:",
+        "estimate": "Size (approximate):",
+        "confirmPrompt": "To confirm, type the company name: <b>{name}</b>",
+        "confirm": "Delete permanently",
+        "deleted": "Company “{name}” deleted",
+        "filesFailed": "{n} files could not be removed from storage and remain there",
+        "error": "Could not delete the company",
+        "crossLinks": "The company is linked to other companies’ data ({n} records) — it can’t be deleted.",
+        "dryRunFailed": "The dry run failed — the real delete would fail too:",
+        "crossDms": "{n} messages with people of other companies will go too.",
+        "gate": {
+          "ownCompany": "This is your own company",
+          "active": "The company is still active — deactivate it first",
+          "systemUser": "The company holds the “IS Fleet” system account",
+          "hasAdmin": "The company has a platform administrator account"
+        },
+        "count": {
+          "users": "People",
+          "trucks": "Trucks",
+          "trips": "Trips",
+          "groups": "Groups",
+          "messages": "Messages",
+          "documents": "Documents",
+          "files": "Files in storage"
+        }
+      }
     },
     "support": {
       "title": "IS Fleet contact",

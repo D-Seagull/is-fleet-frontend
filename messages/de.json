@@ -1434,7 +1434,41 @@
       "usersSearchPlaceholder": "Nach Name, E-Mail, Telefon, Rolle, ID suchen…",
       "usersNoResults": "Nichts gefunden",
       "colId": "ID",
-      "companyId": "Unternehmens-ID"
+      "companyId": "Unternehmens-ID",
+      "danger": {
+        "title": "Gefahrenbereich",
+        "body": "Entfernt das Unternehmen endgültig aus der Datenbank: Personen, LKWs, Fahrten, Chats, Dokumente und Dateien. Das lässt sich nicht rückgängig machen. Zum Aufräumen von Demo-Firmen — echte Kunden werden deaktiviert.",
+        "button": "Endgültig löschen…",
+        "needDeactivate": "Deaktivieren Sie das Unternehmen zuerst",
+        "dialogTitle": "„{name}“ endgültig löschen?",
+        "dialogBody": "Zuerst ein Probelauf: Der Server führt das Löschen aus und macht es rückgängig — unten steht genau, was verschwindet.",
+        "checking": "Prüfe, was gelöscht wird…",
+        "willDelete": "Wird gelöscht:",
+        "estimate": "Umfang (ungefähr):",
+        "confirmPrompt": "Geben Sie zur Bestätigung den Firmennamen ein: <b>{name}</b>",
+        "confirm": "Endgültig löschen",
+        "deleted": "Unternehmen „{name}“ gelöscht",
+        "filesFailed": "{n} Dateien konnten nicht aus dem Speicher entfernt werden und bleiben dort",
+        "error": "Das Unternehmen konnte nicht gelöscht werden",
+        "crossLinks": "Das Unternehmen ist mit Daten anderer Unternehmen verknüpft ({n} Einträge) — Löschen nicht möglich.",
+        "dryRunFailed": "Der Probelauf ist fehlgeschlagen — das echte Löschen würde ebenfalls scheitern:",
+        "crossDms": "Außerdem verschwinden {n} Nachrichten mit Personen anderer Unternehmen.",
+        "gate": {
+          "ownCompany": "Das ist Ihr eigenes Unternehmen",
+          "active": "Das Unternehmen ist noch aktiv — zuerst deaktivieren",
+          "systemUser": "Das Unternehmen enthält das Systemkonto „IS Fleet“",
+          "hasAdmin": "Das Unternehmen hat ein Plattform-Administratorkonto"
+        },
+        "count": {
+          "users": "Personen",
+          "trucks": "LKWs",
+          "trips": "Fahrten",
+          "groups": "Gruppen",
+          "messages": "Nachrichten",
+          "documents": "Dokumente",
+          "files": "Dateien im Speicher"
+        }
+      }
     },
     "support": {
       "title": "IS Fleet contact",

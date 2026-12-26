@@ -1434,7 +1434,41 @@
       "usersSearchPlaceholder": "Szukaj po imieniu, e-mailu, telefonie, roli, ID…",
       "usersNoResults": "Nic nie znaleziono",
       "colId": "ID",
-      "companyId": "ID firmy"
+      "companyId": "ID firmy",
+      "danger": {
+        "title": "Strefa niebezpieczna",
+        "body": "Usuwa firmę z bazy na zawsze: ludzi, pojazdy, trasy, czaty, dokumenty i pliki. Tego nie da się cofnąć. Do czyszczenia firm demo — prawdziwych klientów się dezaktywuje.",
+        "button": "Usuń na zawsze…",
+        "needDeactivate": "Najpierw dezaktywuj firmę",
+        "dialogTitle": "Usunąć „{name}” na zawsze?",
+        "dialogBody": "Najpierw próba: serwer wykonuje usunięcie i je cofa — poniżej dokładnie to, co zniknie.",
+        "checking": "Sprawdzam, co zostanie usunięte…",
+        "willDelete": "Zostanie usunięte:",
+        "estimate": "Rozmiar (w przybliżeniu):",
+        "confirmPrompt": "Aby potwierdzić, wpisz nazwę firmy: <b>{name}</b>",
+        "confirm": "Usuń na zawsze",
+        "deleted": "Firma „{name}” usunięta",
+        "filesFailed": "Nie udało się usunąć {n} plików z magazynu — pozostały",
+        "error": "Nie udało się usunąć firmy",
+        "crossLinks": "Firma jest powiązana z danymi innych firm ({n} rekordów) — nie można jej usunąć.",
+        "dryRunFailed": "Próba nie powiodła się — prawdziwe usunięcie też się nie uda:",
+        "crossDms": "Zniknie też {n} wiadomości z osobami z innych firm.",
+        "gate": {
+          "ownCompany": "To Twoja własna firma",
+          "active": "Firma jest wciąż aktywna — najpierw ją dezaktywuj",
+          "systemUser": "Firma ma konto systemowe „IS Fleet”",
+          "hasAdmin": "Firma ma konto administratora platformy"
+        },
+        "count": {
+          "users": "Osób",
+          "trucks": "Pojazdów",
+          "trips": "Tras",
+          "groups": "Grup",
+          "messages": "Wiadomości",
+          "documents": "Dokumentów",
+          "files": "Plików w magazynie"
+        }
+      }
     },
     "support": {
       "title": "IS Fleet contact",

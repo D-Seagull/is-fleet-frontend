@@ -82,3 +82,65 @@ export function useResendCompanyInvite() {
       (await api.post(`/admin/companies/${id}/resend-invite`, { email })).data,
   });
 }
+
+// ─── Hard delete (demo clean-up) ────────────────────────────────────────────
+
+export type PurgeGate = "ownCompany" | "active" | "systemUser" | "hasAdmin";
+
+export interface CompanyDeletePreview {
+  company: { id: string; name: string; isActive: boolean };
+  /** Reasons the delete is refused right now. */
+  gates: PurgeGate[];
+  /** Other companies' records pointing at this company's users (blocks it). */
+  crossLinks: Record<string, number>;
+  /** DMs with people of other companies that go too. */
+  crossCompanyDms: number;
+  /** Rows per table from the dry run (or a rough estimate when blocked). */
+  counts: Record<string, number>;
+  files: number;
+  dryRunError: string | null;
+  canDelete: boolean;
+}
+
+/**
+ * Runs the server-side dry run (a real delete, rolled back) — only fetch it
+ * while the confirm dialog is open. Own key root on purpose: the presence
+ * patcher rewrites every ["admin","company",…] entry.
+ */
+export function useCompanyDeletePreview(id: string | undefined, enabled: boolean) {
+  return useQuery<CompanyDeletePreview>({
+    queryKey: ["admin", "company-delete-preview", id],
+    queryFn: async () =>
+      (await api.get(`/admin/companies/${id}/delete-preview`)).data,
+    enabled: !!id && enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function useHardDeleteCompany() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, confirmName }: { id: string; confirmName: string }) =>
+      (
+        await api.post<{
+          deleted: true;
+          counts: Record<string, number>;
+          files: number;
+          filesFailed: number;
+        }>(`/admin/companies/${id}/hard-delete`, { confirmName })
+      ).data,
+    onSuccess: (_data, { id }) => {
+      qc.invalidateQueries({ queryKey: ["companies"] });
+      // Refresh admin lists/stats, but not the gone company's own detail or
+      // preview — those would refetch into a 404 before the page navigates.
+      qc.invalidateQueries({
+        queryKey: ["admin"],
+        predicate: (q) =>
+          q.queryKey[1] !== "company-delete-preview" &&
+          !(q.queryKey[1] === "company" && q.queryKey[2] === id),
+      });
+    },
+  });
+}
