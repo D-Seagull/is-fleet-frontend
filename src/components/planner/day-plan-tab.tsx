@@ -44,7 +44,7 @@ import {
   type DayPlanDraft,
   type ParkingDraft,
 } from "@/lib/day-plan";
-import { addParking, removeParkingAt, searchSaved } from "@/lib/road-places";
+import { addParking, inPlan, parseCoords, removeParkingAt, searchSaved } from "@/lib/road-places";
 
 const addDays = (date: string, n: number) => {
   const d = new Date(`${date}T12:00:00Z`);
@@ -75,11 +75,11 @@ export function DayPlanTab({
   today,
   initialDate,
   stops,
-  withParking,
+  withParkings,
 }: {
   truck: BoardTruck;
   /** Picked on the planner's map: goes into the form right away. */
-  withParking?: ParkingDraft;
+  withParkings?: ParkingDraft[];
   /** "YYYY-MM-DD", the board's wall clock. */
   today: string;
   /** Open on this day (a calendar cell) instead of today. */
@@ -91,6 +91,8 @@ export function DayPlanTab({
   const locale = dateFnsLocale(useLocale());
   // After 18:00 the dispatcher usually plans tomorrow — but today stays first.
   const [date, setDate] = useState(initialDate ?? today);
+  /** The picked parkings went into a saved plan: a fresh form must not add them again. */
+  const [picksUsed, setPicksUsed] = useState(false);
   // Today and the next two days, plus the calendar's day when it's another.
   const pills = [0, 1, 2].map((n) => addDays(today, n));
   if (initialDate && !pills.includes(initialDate)) {
@@ -142,7 +144,8 @@ export function DayPlanTab({
           date={date}
           plan={plan ?? null}
           stops={stops}
-          withParking={withParking}
+          withParkings={picksUsed ? undefined : withParkings}
+          onKeep={() => setPicksUsed(true)}
         />
       )}
     </div>
@@ -318,12 +321,15 @@ function DayPlanForm({
   date,
   plan,
   stops,
-  withParking,
+  withParkings,
+  onKeep,
 }: {
   truck: BoardTruck;
   date: string;
   plan: DayPlan | null;
-  withParking?: ParkingDraft;
+  withParkings?: ParkingDraft[];
+  /** Before the form is saved or deleted. */
+  onKeep: () => void;
   stops: TripStop[];
 }) {
   const t = useTranslations("planner.dayPlan");
@@ -335,8 +341,16 @@ function DayPlanForm({
   const me = useAuthStore((s) => s.user);
   const [draft, setDraft] = useState<DayPlanDraft>(() => {
     const d = draftFromPlan(plan);
-    return withParking ? { ...d, parkings: addParking(d.parkings, withParking) } : d;
+    return { ...d, parkings: (withParkings ?? []).reduce(addParking, d.parkings) };
   });
+  /** Picked on the map, but the plan already had others. */
+  const [leftOut] = useState(
+    () =>
+      (withParkings ?? []).filter((p) => {
+        const at = parseCoords(p.coords);
+        return at && !inPlan({ lat: at[0], lng: at[1] }, draft.parkings);
+      }).length,
+  );
   const set = (patch: Partial<DayPlanDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const savePlan = useSaveDayPlan();
@@ -408,6 +422,7 @@ function DayPlanForm({
   async function save() {
     setBusy(true);
     try {
+      onKeep();
       await savePlan.mutateAsync(payload());
       toast.success(t("saved"));
     } catch {
@@ -427,6 +442,7 @@ function DayPlanForm({
     if (!ok) return;
     setBusy(true);
     try {
+      onKeep();
       await deleteDraft.mutateAsync({ truckId: truck.id, date });
       // The row itself may stay (a hand-made "Запланована" mark): clear the form.
       setDraft(draftFromPlan(null));
@@ -443,6 +459,7 @@ function DayPlanForm({
     if (!driverId || empty) return;
     setBusy(true);
     try {
+      onKeep();
       const saved = await savePlan.mutateAsync(payload());
       enqueueMessage(
         viaTrip && truck.trip
@@ -479,6 +496,11 @@ function DayPlanForm({
             onRemove={() => setDraft((d) => ({ ...d, parkings: d.parkings.filter((_, n) => n !== i) }))}
           />
         ))}
+        {leftOut > 0 && (
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+            {tMap("leftOut", { count: leftOut, max: MAX_PARKINGS })}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-1.5">
           <Button type="button" variant="outline" size="sm" onClick={() => setMapOpen(true)}>
             <MapPinned className="h-4 w-4" aria-hidden="true" />

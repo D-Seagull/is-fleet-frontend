@@ -165,6 +165,16 @@ function viaDot(): HTMLButtonElement {
   return el;
 }
 
+/** A numbered point of the ruler. */
+function rulerDot(n: number): HTMLButtonElement {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className =
+    "flex size-6 cursor-grab items-center justify-center rounded-full border-2 border-white bg-fuchsia-700 text-xs font-semibold text-white shadow-md";
+  el.textContent = String(n);
+  return el;
+}
+
 /**
  * The map itself: route line, stops, places by colour. Loaded only when the
  * dialog opens (`next/dynamic`), the library is heavy.
@@ -184,6 +194,10 @@ export default function ParkingMap({
   routing,
   focus,
   listOpen,
+  ruler,
+  onRulerAdd,
+  onRulerMove,
+  onRulerRemove,
   onSelect,
   onPlace,
   onPullRoute,
@@ -212,6 +226,11 @@ export default function ParkingMap({
   focus: { at: LatLng } | null;
   /** The list covers the right side, as the route card always does the left. */
   listOpen: boolean;
+  /** Measuring: a tap puts the next point; null = the ruler is off. */
+  ruler: { points: LatLng[]; line: LatLng[]; road: boolean } | null;
+  onRulerAdd: (at: LatLng) => void;
+  onRulerMove: (index: number, at: LatLng) => void;
+  onRulerRemove: (index: number) => void;
   onSelect: (id: string) => void;
   onPlace: (at: LatLng) => void;
   /** The line was taken at `grab` and dropped at `at`. */
@@ -223,12 +242,12 @@ export default function ParkingMap({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  const handlers = useRef({ placing, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia, onMenu, places });
+  const handlers = useRef({ placing, measuring: !!ruler, onRulerAdd, onRulerMove, onRulerRemove, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia, onMenu, places });
   const lineNow = useRef(line);
   const drawn = useRef<{ map: MapLibreMap; key: string } | null>(null);
   const fitted = useRef<{ map: MapLibreMap; key: string } | null>(null);
   useEffect(() => {
-    handlers.current = { placing, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia, onMenu, places };
+    handlers.current = { placing, measuring: !!ruler, onRulerAdd, onRulerMove, onRulerRemove, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia, onMenu, places };
     lineNow.current = line;
   });
 
@@ -298,6 +317,21 @@ export default function ParkingMap({
           "line-width": ["interpolate", ["linear"], ["zoom"], 5, 4, 12, 8],
         },
       });
+      m.addSource("ruler", { type: "geojson", data: lineOf([]) });
+      m.addLayer({
+        id: "ruler-edge",
+        type: "line",
+        source: "ruler",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#ffffff", "line-width": 8 },
+      });
+      m.addLayer({
+        id: "ruler",
+        type: "line",
+        source: "ruler",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#a21caf", "line-width": 4 },
+      });
       const font = m
         .getStyle()
         .layers.map((l) => (l.type === "symbol" ? l.layout?.["text-font"] : undefined))
@@ -339,9 +373,19 @@ export default function ParkingMap({
       });
       setMap(m);
     });
+    // The sign itself stands higher than its place. From our data: the map
+    // rounds the points it draws.
+    const placeUnder = (p: maplibregl.Point) => {
+      const id = m.getLayer("places") && m.queryRenderedFeatures(p, { layers: ["places"] })[0]?.properties.id;
+      return id ? handlers.current.places.find((x) => x.id === id) : undefined;
+    };
     m.on("click", (e) => {
       const h = handlers.current;
       if (h.placing) return h.onPlace([e.lngLat.lat, e.lngLat.lng]);
+      if (h.measuring) {
+        const { lat, lng } = placeUnder(e.point) ?? e.lngLat;
+        return h.onRulerAdd([lat, lng]);
+      }
       if (!m.getLayer("places")) return;
       // A finger is wider than a sign: take the closest one around the tap.
       const r = 8;
@@ -373,12 +417,9 @@ export default function ParkingMap({
 
     m.on("contextmenu", (e) => {
       e.preventDefault();
-      // On a sign the menu is about its place: the sign itself stands higher.
-      // From our data: the map rounds the points it draws.
-      const h = handlers.current;
-      const id = m.getLayer("places") && m.queryRenderedFeatures(e.point, { layers: ["places"] })[0]?.properties.id;
-      const { lat, lng } = h.places.find((p) => p.id === id) ?? e.lngLat;
-      h.onMenu([lat, lng], e.point.x, e.point.y);
+      // On a sign the menu is about its place.
+      const { lat, lng } = placeUnder(e.point) ?? e.lngLat;
+      handlers.current.onMenu([lat, lng], e.point.x, e.point.y);
     });
 
     // Pull the route: take the line, drop it where the road should go.
@@ -387,7 +428,7 @@ export default function ParkingMap({
       m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers }).length > 0;
     const PLACES = ["places", "clusters"];
     const onRoute = (p: maplibregl.Point) =>
-      !handlers.current.placing && !near(p, PLACES, 4) && near(p, ["route"], 6);
+      !handlers.current.placing && !handlers.current.measuring && !near(p, PLACES, 4) && near(p, ["route"], 6);
     let pull: { from: maplibregl.Point; grab: LatLng; ghost: maplibregl.Marker | null } | null = null;
 
     m.on("mousemove", (e) => {
@@ -397,7 +438,7 @@ export default function ParkingMap({
         pull.ghost.setLngLat(e.lngLat);
         return;
       }
-      if (handlers.current.placing) return;
+      if (handlers.current.placing || handlers.current.measuring) return;
       m.getCanvas().style.cursor = near(e.point, PLACES, 0) ? "pointer" : onRoute(e.point) ? "grab" : "";
     });
     m.on("mousedown", (e) => {
@@ -499,6 +540,39 @@ export default function ParkingMap({
     return () => markers.forEach((x) => x.remove());
   }, [map, vias, viaTitle]);
 
+  const measuring = !!ruler;
+  const rulerLine = ruler?.line;
+  const rulerRoad = !!ruler?.road;
+  useEffect(() => {
+    if (!map) return;
+    setData(map, "ruler", lineOf(rulerLine ?? []));
+    map.setPaintProperty("ruler", "line-dasharray", rulerRoad ? undefined : [2, 2]);
+  }, [map, rulerLine, rulerRoad]);
+
+  const rulerPoints = ruler?.points;
+  useEffect(() => {
+    if (!map || !rulerPoints) return;
+    const markers = rulerPoints.map((at, i) => {
+      const el = rulerDot(i + 1);
+      el.title = viaTitle;
+      el.setAttribute("aria-label", `${i + 1}. ${viaTitle}`);
+      let moved = false;
+      const marker = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([at[1], at[0]]).addTo(map);
+      marker.on("dragstart", () => (moved = true));
+      marker.on("dragend", () => {
+        const to = marker.getLngLat();
+        handlers.current.onRulerMove(i, [to.lat, to.lng]);
+      });
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!moved) handlers.current.onRulerRemove(i);
+        moved = false;
+      });
+      return marker;
+    });
+    return () => markers.forEach((x) => x.remove());
+  }, [map, rulerPoints, viaTitle]);
+
   useEffect(() => {
     if (!map) return;
     const markers = stops.map((s) => {
@@ -541,8 +615,8 @@ export default function ParkingMap({
   }, [map, lat, lng]);
 
   useEffect(() => {
-    if (map) map.getCanvas().style.cursor = placing ? "crosshair" : "";
-  }, [map, placing]);
+    if (map) map.getCanvas().style.cursor = placing || measuring ? "crosshair" : "";
+  }, [map, placing, measuring]);
 
   // Dark text: the map and its © line are light in both themes.
   return <div ref={box} role="region" aria-label={label} className="h-full w-full text-neutral-900" />;

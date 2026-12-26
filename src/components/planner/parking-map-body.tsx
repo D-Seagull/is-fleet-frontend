@@ -4,9 +4,10 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BadgeCheck, BookmarkPlus, Check, Copy, ExternalLink, Layers, List, Loader2, MapPin, MessageSquare, Pencil, Plus, Route, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
+import { BadgeCheck, BookmarkPlus, Check, Copy, Eraser, ExternalLink, Layers, List, Loader2, MapPin, MessageSquare, Pencil, Plus, Route, Ruler, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -25,6 +26,7 @@ import { useDeleteParking, useSavedParkings } from "@/hooks/use-planner";
 import {
   useRoadPlaces,
   useSavePlace,
+  useTruckRoute,
   useUpdatePlace,
   type PlaceFacts,
 } from "@/hooks/use-road-places";
@@ -58,6 +60,7 @@ const DISTANCES = [2, 5, 10, 20, 50] as const;
 const ROAD_KM = 5;
 /** The real road can be well off a straight line. */
 const STRAIGHT_KM = 20;
+const NO_POINTS: LatLng[] = [];
 /** Rows drawn at once; a long route has over a thousand places. */
 const PAGE = 100;
 
@@ -69,6 +72,8 @@ const BOOKING = [
 
 /** The next tap says where the new parking is. */
 const NEW_PLACE = "new";
+/** Points of the ruler; more than enough by hand. */
+const RULER_MAX = 10;
 /** Same limit as the server's. */
 const NOTE_MAX = 500;
 /** The next tap adds a point to the route. */
@@ -325,6 +330,10 @@ export interface ParkingMapBodyProps {
   /** Missing = this person doesn't plan the truck. */
   onAdd?: (p: ParkingDraft) => void;
   onRemove?: (p: MapPlace) => void;
+  /** Finished with choosing: to the plan with them. */
+  onDone?: () => void;
+  /** Set = `parkings` are only picked so far, not in a plan yet; this drops them. */
+  onClear?: () => void;
   /** The card at the top left: whose route it is and where it goes. */
   panel: React.ReactNode;
   /** Start with the list of parkings open. */
@@ -363,11 +372,14 @@ export function ParkingMapBody({
   parkings,
   onAdd,
   onRemove,
+  onDone,
+  onClear,
   panel,
   listOpen = false,
 }: ParkingMapBodyProps) {
   const t = useTranslations("planner.parkingMap");
   const tPlan = useTranslations("planner.dayPlan");
+  const tMapView = useTranslations("planner.map");
   const tActions = useTranslations("common.actions");
   const { mapStops, vias, route, routing, line, addVia } = trip;
   /** null = not chosen: depends on whether the road is known. */
@@ -428,6 +440,15 @@ export function ParkingMapBody({
       toast.error(t("deleteFailed"));
     }
   };
+  /** The ruler: truck road between points tapped on the map; apart from the route. */
+  const [measured, setMeasured] = useState<LatLng[] | null>(null);
+  const { data: way, isFetching: measuring } = useTruckRoute(measured ?? NO_POINTS, trip.vehicle);
+  const ruler = useMemo(() => {
+    if (!measured) return null;
+    const road = measured.length > 1 ? way : null;
+    return { points: measured, line: road?.line ?? measured, road: !!road };
+  }, [measured, way]);
+  const measureTo = (at: LatLng) => setMeasured((m) => (m && m.length < RULER_MAX ? [...m, at] : (m ?? [at])));
   const list = useRef<HTMLDivElement>(null);
   const [showList, setShowList] = useState(listOpen);
 
@@ -503,7 +524,8 @@ export function ParkingMapBody({
     ]
       .filter(Boolean)
       .join(" · ");
-  const full = parkings.filter((p) => p.name.trim() || p.coords.trim() || p.address.trim()).length >= MAX_PARKINGS;
+  const chosen = parkings.filter((p) => p.name.trim() || p.coords.trim() || p.address.trim()).length;
+  const full = chosen >= MAX_PARKINGS;
   const added = selected ? inPlan(selected, parkings) : false;
   const google = selected
     ? `https://www.google.com/maps?q=${encodeURIComponent(formatCoords(selected))}`
@@ -533,6 +555,10 @@ export function ParkingMapBody({
               routing={routing}
               focus={focus}
               listOpen={showList}
+              ruler={ruler}
+              onRulerAdd={measureTo}
+              onRulerMove={(i, at) => setMeasured((m) => m && m.map((p, n) => (n === i ? at : p)))}
+              onRulerRemove={(i) => setMeasured((m) => m && m.filter((_, n) => n !== i))}
               onPullRoute={addVia}
               onMoveVia={trip.moveVia}
               onRemoveVia={trip.removeVia}
@@ -575,6 +601,13 @@ export function ParkingMapBody({
                 <DropdownMenuItem onSelect={() => menu && addPoint(menu.at)}>
                   <Route aria-hidden="true" />
                   {t("viaHere")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={(measured?.length ?? 0) >= RULER_MAX}
+                  onSelect={() => menu && measureTo(menu.at)}
+                >
+                  <Ruler aria-hidden="true" />
+                  {t(measured?.length ? "measureTo" : "measureFrom")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => menu && void copyCoords(menu.at)}>
                   <Copy aria-hidden="true" />
@@ -689,6 +722,16 @@ export function ParkingMapBody({
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {t("newPlace")}
             </Chip>
+            <Chip
+              on={!!measured}
+              onClick={() => {
+                onPlacing(null);
+                setMeasured(measured ? null : []);
+              }}
+            >
+              <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("ruler")}
+            </Chip>
           </div>
 
           {placing && (
@@ -704,6 +747,50 @@ export function ParkingMapBody({
                 <X className="h-4 w-4" aria-hidden="true" />
                 {t("stopPlacing")}
               </Button>
+            </div>
+          )}
+          {measured && (
+            <div className={cn(card, "flex items-center gap-2 py-1 pr-1 pl-3 text-sm", rise)}>
+              <Ruler className="h-4 w-4 shrink-0 text-fuchsia-700 dark:text-fuchsia-400" aria-hidden="true" />
+              <span role="status" className="min-w-0">
+                {measured.length < 2 ? (
+                  t(measured.length ? "rulerNext" : "rulerStart")
+                ) : measuring ? (
+                  t("routing")
+                ) : way ? (
+                  <>
+                    <b className="tabular-nums">{t("km", { km: way.km })}</b>
+                    {" · "}
+                    <b className="tabular-nums">
+                      {tMapView("duration", { h: Math.floor(way.minutes / 60), min: Math.round(way.minutes % 60) })}
+                    </b>
+                  </>
+                ) : (
+                  t("rulerFailed")
+                )}
+              </span>
+              {measured.length > 0 && (
+                <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t("rulerErase")} title={t("rulerErase")} onClick={() => setMeasured([])}>
+                  <Eraser className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
+              <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={tActions("close")} title={tActions("close")} onClick={() => setMeasured(null)}>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+          {onAdd && onDone && chosen > 0 && (
+            <div className={cn(card, "flex flex-wrap items-center gap-2 py-1 pr-1 pl-3 text-sm", rise)}>
+              <span role="status">{t(onClear ? "picked" : "inPlanCount", { count: chosen, max: MAX_PARKINGS })}</span>
+              <Button type="button" size="sm" onClick={onDone}>
+                <Check className="h-4 w-4" aria-hidden="true" />
+                {t(onClear ? "addToPlan" : "done")}
+              </Button>
+              {onClear && (
+                <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t("unpickAll")} title={t("unpickAll")} onClick={onClear}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
             </div>
           )}
           {isError && !showList && (
@@ -821,7 +908,11 @@ export function ParkingMapBody({
                         ) : (
                           <Plus className="h-4 w-4" aria-hidden="true" />
                         )}
-                        {added ? t("removeFromPlan") : full ? t("planFull", { max: MAX_PARKINGS }) : t("addToPlan")}
+                        {added
+                          ? t(onClear ? "unpick" : "removeFromPlan")
+                          : full
+                            ? t(onClear ? "pickFull" : "planFull", { max: MAX_PARKINGS })
+                            : t(onClear ? "pickOne" : "addToPlan")}
                       </Button>
                     )}
                     </div>
@@ -919,15 +1010,26 @@ export function ParkingMapBody({
                     <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("nothing")}</p>
                   )}
                   {shown.map((p) => (
-                    <button
+                    <div
                       key={p.id}
+                      className={cn("flex border-b hover:bg-accent", p.id === selectedId && "bg-accent")}
+                    >
+                    {onAdd && (
+                      // The whole left edge takes the click, not just the small box.
+                      <label className="flex shrink-0 cursor-pointer items-start py-2.5 pr-1 pl-3">
+                        <Checkbox
+                          checked={inPlan(p, parkings)}
+                          disabled={full && !inPlan(p, parkings)}
+                          aria-label={`${t(onClear ? "pickOne" : "addToPlan")}: ${title(p)}`}
+                          onCheckedChange={(on) => (on ? onAdd(toParkingDraft(p)) : onRemove?.(p))}
+                        />
+                      </label>
+                    )}
+                    <button
                       type="button"
                       aria-pressed={p.id === selectedId}
                       onClick={() => select(p.id)}
-                      className={cn(
-                        "flex w-full items-start gap-2 border-b px-4 py-2 text-left hover:bg-accent",
-                        p.id === selectedId && "bg-accent",
-                      )}
+                      className={cn("flex min-w-0 flex-1 items-start gap-2 py-2 pr-4 text-left", onAdd ? "pl-1" : "pl-4")}
                     >
                       <PlaceIcon category={p.category} className="mt-0.5" />
                       <span className="min-w-0 flex-1">
@@ -943,10 +1045,8 @@ export function ParkingMapBody({
                         <span className="block text-xs text-muted-foreground">{facts(p)}</span>
                         {p.note && <span className="block truncate text-xs italic">{p.note}</span>}
                       </span>
-                      {inPlan(p, parkings) && (
-                        <Check className="mt-1 h-4 w-4 shrink-0 text-primary" aria-label={t("inPlan")} />
-                      )}
                     </button>
+                    </div>
                   ))}
                   {shown.length < places.length && (
                     <Button

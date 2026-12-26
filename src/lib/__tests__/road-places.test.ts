@@ -143,6 +143,11 @@ describe("the plan's parkings", () => {
     expect(inPlan(b, plan)).toBe(false);
   });
 
+  it("takes several at once, the same one only once", () => {
+    const plan = [a, b, a].map(toParkingDraft).reduce(addParking, [emptyParking()]);
+    expect(plan.map((p) => p.coords)).toEqual([a, b].map((p) => toParkingDraft(p).coords));
+  });
+
   it("never goes over five and keeps one row", () => {
     const five = Array.from({ length: 5 }, () => toParkingDraft(a));
     expect(addParking(five, toParkingDraft(b))).toHaveLength(5);

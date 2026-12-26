@@ -226,7 +226,7 @@ const isAt = (k: ParkingDraft, p: { lat: number; lng: number }) => {
 };
 
 /** Is this place among the plan's parkings? */
-export const inPlan = (p: MapPlace, parkings: ParkingDraft[]): boolean =>
+export const inPlan = (p: { lat: number; lng: number }, parkings: ParkingDraft[]): boolean =>
   parkings.some((k) => isAt(k, p));
 
 const isBlank = (k: ParkingDraft) => !k.name.trim() && !k.address.trim() && !k.coords.trim();

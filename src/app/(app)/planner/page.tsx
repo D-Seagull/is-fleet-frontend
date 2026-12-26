@@ -200,7 +200,7 @@ export default function PlannerPage() {
   } | null>(null);
   // The side panel of a card (chat / task / day plan), by truck id so it
   // follows the live board.
-  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string; tripId?: string; parking?: ParkingDraft } | null>(null);
+  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string; tripId?: string; parkings?: ParkingDraft[] } | null>(null);
   const panelTruck = panel ? board?.trucks.find((x) => x.id === panel.truckId) ?? null : null;
   // A manager plans the trucks they manage; a teamlead / admin any of them
   // (same rule as the server).
@@ -482,7 +482,7 @@ export default function PlannerPage() {
         <MapView
           trucks={calendarTrucks}
           canPlan={canPlan}
-          onPlan={(truck, parking) => setPanel({ truckId: truck.id, tab: "plan", parking })}
+          onPlan={(truck, parkings) => setPanel({ truckId: truck.id, tab: "plan", parkings })}
         />
       ) : trucks.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm text-muted-foreground">
@@ -617,7 +617,7 @@ export default function PlannerPage() {
               date={panel!.date}
               tripId={panel!.tripId}
               initialTab={panel!.tab}
-              withParking={panel!.parking}
+              withParkings={panel!.parkings}
               onNewTask={() => setTaskFor(panelTruck)}
               onOpenTruck={() => {
                 setPanel(null);

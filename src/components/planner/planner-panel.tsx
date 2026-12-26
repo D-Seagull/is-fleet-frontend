@@ -29,7 +29,7 @@ export function PlannerPanel({
   date,
   tripId,
   initialTab,
-  withParking,
+  withParkings,
   onNewTask,
   onOpenTruck,
 }: {
@@ -40,8 +40,8 @@ export function PlannerPanel({
   /** The trip to edit in "Завдання" (a calendar bar) instead of the current one. */
   tripId?: string;
   initialTab?: PlannerTab;
-  /** A parking picked on the map, for the day plan. */
-  withParking?: ParkingDraft;
+  /** Parkings picked on the map, for the day plan. */
+  withParkings?: ParkingDraft[];
   /** Idle truck: open the new-task form. */
   onNewTask: () => void;
   /** Open the full truck panel (documents, alarms, info…). */
@@ -167,7 +167,7 @@ export function PlannerPanel({
             className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 pt-3"
           >
             {canPlan && (
-              <DayPlanTab truck={truck} today={today} initialDate={date} stops={stops} withParking={withParking} />
+              <DayPlanTab truck={truck} today={today} initialDate={date} stops={stops} withParkings={withParkings} />
             )}
           </TabsContent>
         </Tabs>
