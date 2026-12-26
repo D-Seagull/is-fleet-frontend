@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFindAddress, type FoundPlace } from "@/hooks/use-road-places";
 
-/** An address, coordinates or a Google Maps link → a place picked from the matches. */
+/** An address, a postcode, coordinates or a Google Maps link → a place picked from the matches. */
 export function AddressSearch({
   label,
   initial = "",
@@ -54,7 +54,7 @@ export function AddressSearch({
           id={id}
           className="h-8"
           value={text}
-          maxLength={300}
+          maxLength={2000}
           placeholder={t("addressPlaceholder")}
           onChange={(e) => {
             setText(e.target.value);
