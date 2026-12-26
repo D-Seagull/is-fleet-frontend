@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import {
   Pencil,
   ChevronDown,
@@ -16,9 +16,6 @@ import { toast } from "sonner";
 import { fullName } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import {} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -35,7 +32,6 @@ import { OnlineDot } from "@/components/online-dot";
 import { CopyText } from "@/components/copy-text";
 import { cn } from "@/lib/utils";
 import {
-  useUpdateTripInfo,
   useUpdateTripStatus,
   useDeleteTrip,
   useRestoreTrip,
@@ -47,20 +43,13 @@ import {
 } from "@/hooks/use-trips";
 import { useAuthStore } from "@/store/auth";
 import { useConfirm } from "@/components/confirm-dialog";
-import {
-  StopRow,
-  InsertStopButton,
-  emptyStop,
-  stopTypeColor,
-  todayLocal,
-  type StopRowData,
-} from "./stop-row";
-import { buildStopsPayload } from "./new-trip-dialog";
+import { stopTypeColor } from "./stop-row";
+import { TripEditForm } from "./trip-edit-form";
 import { ReassignTruckButton } from "./reassign-truck-dialog";
 import { CoordsCell } from "./coords-cell";
 import { TripOrderButton } from "./order-import";
 import { TripFinanceSection } from "./trip-finance";
-import { ConditionChips, ConditionsPicker } from "./conditions";
+import { ConditionChips } from "./conditions";
 import {
   stopDotClass,
   stopLabel as stopLabelOf,
@@ -68,20 +57,10 @@ import {
 import {
   shortenTripTitle,
   formatStopWindow,
-  extractPostcodeCity,
 } from "./utils";
 
 /** Fill colour for the numbered timeline dot, matching stopTypeColor's hue. */
 const stopDotBg = (type: StopType): string => stopDotClass(type);
-
-/** Назва рейсу з адрес: перше завантаження → останнє розвантаження. */
-function deriveTripTitle(rows: StopRowData[]): string {
-  const from = rows.find((s) => s.type === "LOADING")?.address;
-  const to = [...rows].reverse().find((s) => s.type === "UNLOADING")?.address;
-  const fromShort = from ? extractPostcodeCity(from) : "";
-  const toShort = to ? extractPostcodeCity(to) : "";
-  return [fromShort, toShort].filter(Boolean).join(" → ");
-}
 
 export function TripInfoCard({
   trip,
@@ -98,12 +77,10 @@ export function TripInfoCard({
   defaultExpanded?: boolean;
 }) {
   const t = useTranslations("truckPanel.trips");
-  const tNewTrip = useTranslations("truckPanel.newTrip");
   const tStatus = useTranslations("common.tripStatus");
   const tStopType = useTranslations("common.stopType");
   const tActions = useTranslations("common.actions");
   const tTrips = useTranslations("trips");
-  const updateInfo = useUpdateTripInfo(truckId);
   const updateStatus = useUpdateTripStatus(truckId);
   const deleteTrip = useDeleteTrip();
   const restoreTrip = useRestoreTrip();
@@ -126,90 +103,12 @@ export function TripInfoCard({
   const [editing, setEditing] = useState(false);
   const [collapsed, setCollapsed] = useState(!defaultExpanded);
 
-  const [editStops, setEditStops] = useState<StopRowData[]>([]);
-  const [editTitle, setEditTitle] = useState(trip.title ?? "");
-  const [editNotes, setEditNotes] = useState(trip.notes ?? "");
-  const [editConditions, setEditConditions] = useState<string[]>([]);
-  const [editOrderNumber, setEditOrderNumber] = useState(
-    trip.orderNumber ?? "",
-  );
-  // назва редагована вручну → не перезаписуємо автоматично з адрес
-  const isTitleEdited = useRef(false);
-
-  // автозаповнення назви з адрес поки користувач не редагував її вручну
-  useEffect(() => {
-    if (!editing || isTitleEdited.current) return;
-    setEditTitle(deriveTripTitle(editStops));
-  }, [editStops, editing]);
-
   const isEdited = trip.updatedAt !== trip.createdAt;
   // stops приходять із бекенду вже відсортовані за order (єдиний маршрут).
   const stops = trip.stops;
 
   const stopLabel = (s: Trip["stops"][number]): string =>
     stopLabelOf(s, (tp) => tStopType(tp));
-
-  function startEdit() {
-    const toRow = (s: Trip["stops"][number]): StopRowData => ({
-      type: s.type,
-      name: s.name ?? "",
-      address: s.address ?? "",
-      ref: s.ref ?? "",
-      coords: s.coords ?? "",
-      windowDate: s.windowDate ?? todayLocal(),
-      windowStart: s.windowStart ?? "00:00",
-      windowEnd: s.windowEnd ?? "00:00",
-      windowEndDate: s.windowEndDate ?? "",
-    });
-    const rows = stops.length
-      ? stops.map(toRow)
-      : [emptyStop("LOADING"), emptyStop("UNLOADING")];
-    setEditStops(rows);
-    // якщо поточна назва збігається з автогенерованою — вважаємо її авто (оновлюємо
-    // при зміні адрес); якщо відрізняється — це ручна назва, зберігаємо як є.
-    isTitleEdited.current =
-      !!trip.title && trip.title !== deriveTripTitle(rows);
-    setEditTitle(trip.title ?? "");
-    setEditNotes(trip.notes ?? "");
-    setEditConditions(trip.conditions ?? []);
-    setEditOrderNumber(trip.orderNumber ?? "");
-    setEditing(true);
-  }
-
-  async function saveEdit() {
-    await updateInfo.mutateAsync({
-      id: trip.id,
-      title: editTitle.trim() || undefined,
-      notes: editNotes || undefined,
-      conditions: editConditions,
-      orderNumber: editOrderNumber || undefined,
-      stops: buildStopsPayload(editStops),
-    });
-    setEditing(false);
-  }
-
-  function updateStop(idx: number, val: StopRowData) {
-    setEditStops((prev) => prev.map((s, i) => (i === idx ? val : s)));
-  }
-  function removeStop(idx: number) {
-    setEditStops((prev) => prev.filter((_, i) => i !== idx));
-  }
-  function insertStop(idx: number, type: StopType) {
-    setEditStops((prev) => {
-      const next = [...prev];
-      next.splice(idx, 0, emptyStop(type));
-      return next;
-    });
-  }
-  function moveStop(idx: number, dir: -1 | 1) {
-    setEditStops((prev) => {
-      const j = idx + dir;
-      if (j < 0 || j >= prev.length) return prev;
-      const next = [...prev];
-      [next[idx], next[j]] = [next[j], next[idx]];
-      return next;
-    });
-  }
 
   async function handleRestore() {
     try {
@@ -348,7 +247,7 @@ export function TripInfoCard({
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6"
-                onClick={startEdit}
+                onClick={() => setEditing(true)}
                 title={t("editTripInfo")}
               >
                 <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
@@ -465,99 +364,7 @@ export function TripInfoCard({
           <DialogHeader>
             <DialogTitle>{t("editTripInfo")}</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-3">
-            {/* Назва рейсу (автозаповнення з адрес · редагується вручну) */}
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <Label className="text-xs">{tNewTrip("tripNameLabel")}</Label>
-                <span className="text-[11px] text-muted-foreground">
-                  {tNewTrip("tripNameHint")}
-                </span>
-              </div>
-              <Input
-                placeholder={tNewTrip("tripNamePlaceholder")}
-                value={editTitle}
-                onChange={(e) => {
-                  isTitleEdited.current = true;
-                  setEditTitle(e.target.value);
-                }}
-                className="h-8 text-sm"
-              />
-            </div>
-            {/* № замовлення */}
-            <div className="flex flex-col gap-1">
-              <Label className="text-xs">{tNewTrip("orderNumberLabel")}</Label>
-              <Input
-                placeholder={t("orderShortPlaceholder")}
-                value={editOrderNumber}
-                onChange={(e) => setEditOrderNumber(e.target.value)}
-                className="h-8 text-sm"
-              />
-            </div>
-            {/* скасувати / зберегти — видалення переїхало в «⋮» у шапці картки */}
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => setEditing(false)}
-              >
-                {tActions("cancel")}
-              </Button>
-              <Button
-                size="sm"
-                className="h-7 text-xs"
-                onClick={saveEdit}
-                disabled={updateInfo.isPending}
-              >
-                {updateInfo.isPending && (
-                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                )}
-                {tActions("save")}
-              </Button>
-            </div>
-          </div>
-
-          {/* Маршрут — упорядкований список стопів; «+» вставляє між пунктами */}
-          <div className="flex flex-col gap-2">
-            <Label className="text-xs">{tNewTrip("routeLabel")}</Label>
-            <div className="flex flex-col gap-2">
-              {editStops.map((stop, i) => (
-                <div key={i} className="flex flex-col gap-2">
-                  <InsertStopButton onInsert={(type) => insertStop(i, type)} />
-                  <StopRow
-                    index={i}
-                    value={stop}
-                    onChange={(v) => updateStop(i, v)}
-                    onRemove={() => removeStop(i)}
-                    canRemove={editStops.length > 1}
-                    onMoveUp={() => moveStop(i, -1)}
-                    onMoveDown={() => moveStop(i, 1)}
-                    canMoveUp={i > 0}
-                    canMoveDown={i < editStops.length - 1}
-                  />
-                </div>
-              ))}
-              <InsertStopButton
-                onInsert={(type) => insertStop(editStops.length, type)}
-              />
-            </div>
-          </div>
-
-          <div className="border-t pt-2">
-            <ConditionsPicker value={editConditions} onChange={setEditConditions} />
-          </div>
-
-          <div className="flex flex-col gap-1 border-t pt-2">
-            <Label className="text-xs">{tNewTrip("notesLabel")}</Label>
-            <Textarea
-              placeholder={tNewTrip("notesPlaceholder")}
-              value={editNotes}
-              onChange={(e) => setEditNotes(e.target.value)}
-              rows={2}
-              className="resize-none text-xs"
-            />
-          </div>
+          <TripEditForm trip={trip} truckId={truckId} onClose={() => setEditing(false)} />
         </DialogContent>
       </Dialog>
     </>

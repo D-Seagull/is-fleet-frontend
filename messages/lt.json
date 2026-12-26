@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "memo": {
+      "title": "Pastaba sau",
+      "hint": "matote tik jūs",
+      "placeholder": "Viskas, ką verta prisiminti apie vilkiką: būklė, susitarimai, kontaktai…",
+      "saving": "Saugoma…",
+      "saved": "Išsaugota",
+      "failed": "Neišsaugota"
+    },
+    "shift": {
+      "title": "Pakeisti užduoties datas?",
+      "note": "Vairuotojas pokalbyje gaus žinutę su naujomis datomis.",
+      "confirm": "Pakeisti ir pranešti",
+      "message": "Pakeistos užduoties datos",
+      "done": "Datos pakeistos, vairuotojui išsiųsta žinutė",
+      "failed": "Nepavyko pakeisti datų"
+    },
     "title": "Planuoklis",
     "scopeLabel": "Kieno vilkikai",
     "scopeMy": "Mano vilkikai",
@@ -647,7 +663,8 @@
       "FREE": "Laisvas",
       "LOADING": "Pakrovimas",
       "UNLOADING": "Iškrovimas",
-      "SCHEDULED": "Suplanuota"
+      "SCHEDULED": "Suplanuota",
+      "REPAIR": "Remontas"
     },
     "day": {
       "today": "šiandien",
@@ -663,7 +680,9 @@
       "confirm": "Perkelti",
       "finish": "Užbaigti reisą",
       "failed": "Nepavyko pakeisti reiso būsenos",
-      "scheduleFailed": "Nepavyko perkelti kortelės"
+      "scheduleFailed": "Nepavyko perkelti kortelės",
+      "repairKept": "{plate}: remontuojama. Kortelė lieka stulpelyje, kol reisas nebaigtas",
+      "repairFailed": "Nepavyko pakeisti remonto žymos"
     },
     "dayPlan": {
       "button": "Dienos planas",
@@ -702,6 +721,10 @@
       "sentAt": "Išsiųsta {time}",
       "saved": "Planas išsaugotas",
       "sentToast": "Planas išsiųstas vairuotojui",
+      "deleteDraft": "Ištrinti juodraštį",
+      "deleteTitle": "Ištrinti plano juodraštį?",
+      "deleted": "Juodraštis ištrintas",
+      "deleteFailed": "Nepavyko ištrinti juodraščio",
       "failed": "Nepavyko išsaugoti plano",
       "alarmTitle": "Dienos planas",
       "msg": {
@@ -759,18 +782,37 @@
       "transit": "tranzitas",
       "planSent": "planas",
       "planDraft": "juodraštis",
+      "deleteDraft": "Ištrinti juodraštį",
       "planAdd": "planas",
-      "stop": {
-        "L": "P",
-        "M": "M",
-        "U": "I"
-      },
       "legend": {
         "loading": "pakrovimas",
-        "customs": "muitinė / tarpinis",
+        "customs": "muitinė",
+        "waypoint": "tarpinis sustojimas",
         "unloading": "iškrovimas"
       },
-      "toQueueEnd": "Iki eilės pabaigos"
+      "toQueueEnd": "Iki eilės pabaigos",
+      "density": {
+        "label": "Plano dydis",
+        "full": "Išsamiai",
+        "compact": "Kompaktiškai",
+        "overview": "Apžvalga"
+      },
+      "custom": "Laikotarpis",
+      "customFrom": "Nuo",
+      "customTo": "Iki",
+      "customApply": "Rodyti",
+      "customError": "Pabaiga negali būti ankstesnė už pradžią, daugiausia {max} d."
+    },
+    "order": {
+      "reset": "Grąžinti automatinę tvarką",
+      "failed": "Nepavyko išsaugoti kortelių tvarkos"
+    },
+    "handover": {
+      "label": "Perduoti vadybininkui",
+      "title": "Perduoti {plate}?",
+      "desc": "Vilkikas su atvirais reisais atiteks: {name}. Vadybininkai ir vairuotojas gaus pranešimus.",
+      "confirm": "Perduoti",
+      "failed": "Nepavyko perduoti vilkiko"
     }
   },
   "truckPanel": {
@@ -819,6 +861,8 @@
       "edited": "redaguota",
       "tripDocuments": "Reiso dokumentai",
       "editTripInfo": "Redaguoti reisą",
+      "saved": "Užduotis išsaugota",
+      "saveFailed": "Nepavyko išsaugoti užduoties",
       "add": "Pridėti",
       "loadingStops": "Pakrovimo taškai",
       "unloadingStops": "Iškrovimo taškai",

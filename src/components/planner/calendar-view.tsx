@@ -1,54 +1,87 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { AlignJustify, CalendarRange, ChevronLeft, ChevronRight, Grid3x3, Loader2, Rows2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fullName } from "@/lib/format";
 import { dateFnsLocale } from "@/lib/date-fns-locale";
 import { LicensePlate } from "@/components/license-plate";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useBoardDrag } from "@/hooks/use-board-drag";
+import { useDragPan } from "@/hooks/use-drag-pan";
 import { usePlannerCalendar } from "@/hooks/use-planner";
 import type { BoardScope, BoardTruck } from "@/lib/planner";
 import {
   addDays,
   calendarDays,
   calendarRow,
+  daysBetween,
   isQueued,
+  periodDays,
+  shiftTrip,
   tripProgress,
+  tripSpan,
   weekStart,
   type CalendarBar,
   type CalendarCell,
   type CalendarChip,
+  type CalendarTrip,
+  type PackedBar,
 } from "@/lib/planner-calendar";
+import {
+  dayStripes,
+  isShaded,
+  rowDropClass,
+  SHADE,
+  StopDot,
+  takesTrips,
+  TONES,
+  truckDropClass,
+  type RowDrop,
+} from "@/components/planner/calendar-parts";
+import { IdleBadge } from "@/components/planner/idle-badge";
+import { MemoButton } from "@/components/planner/truck-memo";
+import { SmallTruckRow, type SmallView } from "@/components/planner/calendar-small-row";
 
-type Span = "queue" | 7 | 14;
+type Span = "queue" | 7 | 14 | 30 | "custom";
 
-/** Width of the sticky truck column (px), the scroll distance that counts as "at the edge", the most days loaded at once. */
-const TRUCK_COL = 170;
+/** How much of each trip is shown: everything, a titled bar, or a bar with icons. */
+type Density = "full" | SmallView;
+const DENSITIES = [
+  ["full", Rows2],
+  ["compact", AlignJustify],
+  ["overview", Grid3x3],
+] as const;
+/**
+ * Width of the sticky truck column and the least width of a day (px), and the
+ * least days the "to the end of the queue" period covers.
+ */
+const LAYOUT: Record<Density, { truckCol: number; day: number; minDays: number }> = {
+  full: { truckCol: 170, day: 92, minDays: 7 },
+  compact: { truckCol: 190, day: 62, minDays: 14 },
+  overview: { truckCol: 140, day: 32, minDays: 28 },
+};
+/** Remembered on this device. */
+const DENSITY_KEY = "planner.calendarDensity";
+const readDensity = (): Density => {
+  const v = localStorage.getItem(DENSITY_KEY);
+  return v === "compact" || v === "overview" ? v : "full";
+};
+
+/** The scroll distance that counts as "at the edge" (px), the most days loaded at once. */
 const EDGE = 60;
 const MAX_DAYS = 126;
 
-const daysBetween = (a: string, b: string) =>
-  Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
-
-/** Trip colours: frame (--tc) and tint (--tt), light and dark. */
-const TONES = [
-  "[--tc:var(--color-blue-600)] [--tt:var(--color-blue-50)] dark:[--tc:var(--color-blue-400)] dark:[--tt:color-mix(in_oklab,var(--color-blue-500)_14%,transparent)]",
-  "[--tc:var(--color-violet-600)] [--tt:var(--color-violet-50)] dark:[--tc:var(--color-violet-400)] dark:[--tt:color-mix(in_oklab,var(--color-violet-500)_14%,transparent)]",
-  "[--tc:var(--color-teal-600)] [--tt:var(--color-teal-50)] dark:[--tc:var(--color-teal-400)] dark:[--tt:color-mix(in_oklab,var(--color-teal-500)_14%,transparent)]",
-  "[--tc:var(--color-pink-600)] [--tt:var(--color-pink-50)] dark:[--tc:var(--color-pink-400)] dark:[--tt:color-mix(in_oklab,var(--color-pink-500)_14%,transparent)]",
-];
-
-const CHIP: Record<string, { cls: string; key: "L" | "M" | "U" }> = {
-  LOADING: { cls: "bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300", key: "L" },
-  WAYPOINT: { cls: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300", key: "M" },
-  UNLOADING: { cls: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300", key: "U" },
-};
-
 const LANE_H = 40;
 
+/** A free day. */
+const HATCH = "repeating-linear-gradient(135deg, transparent 0 6px, var(--color-muted) 6px 12px)";
 /**
  * The calendar plan: the board's trucks as rows, days as columns. Each trip
  * is one coloured frame across its days (title, order №, progress); the day
@@ -58,18 +91,31 @@ const LANE_H = 40;
 export function CalendarView({
   trucks,
   scope,
+  now,
   today,
   canPlan,
   onOpenPlan,
   onOpenTask,
+  onOpenMemo,
+  onReassign,
+  onShift,
+  onDeleteDraft,
 }: {
   trucks: BoardTruck[];
   scope: BoardScope;
   /** "YYYY-MM-DD", the board's wall clock. */
+  /** The board's wall clock, "YYYY-MM-DD HH:mm". */
+  now: string;
   today: string;
   canPlan: (truck: BoardTruck) => boolean;
   onOpenPlan: (truck: BoardTruck, date: string) => void;
-  onOpenTask: (truck: BoardTruck) => void;
+  onOpenTask: (truck: BoardTruck, tripId: string) => void;
+  onOpenMemo: (truck: BoardTruck) => void;
+  /** A trip dropped on another truck: the caller asks what to do. */
+  onReassign: (trip: CalendarTrip, from: BoardTruck, to: BoardTruck) => void;
+  /** A trip dropped on another day of its own row: `moved` has the new dates. */
+  onShift: (trip: CalendarTrip, moved: CalendarTrip, days: number) => void;
+  onDeleteDraft: (truck: BoardTruck, date: string) => void;
 }) {
   const t = useTranslations("planner.calendar");
   const locale = dateFnsLocale(useLocale());
@@ -84,15 +130,15 @@ export function CalendarView({
   const [focus, setFocus] = useState<string | null>(null);
   const { data, isLoading, isFetching } = usePlannerCalendar(scope, from, range.days);
   // The queue range comes from the server; a week until it answers.
-  const count = range.days ?? (data && data.from === from ? daysBetween(data.from, data.to) + 1 : 7);
+  // (The small views show more days: past the queue's end there are no trips to load.)
+  const [density, setDensity] = useState<Density>(readDensity);
+  const { truckCol, day: minDay, minDays } = LAYOUT[density];
+  const count =
+    range.days ?? Math.max(minDays, data && data.from === from ? daysBetween(data.from, data.to) + 1 : 7);
   const days = useMemo(() => calendarDays(from, count), [from, count]);
-  const rows = useMemo(
-    () => trucks.map((truck) => ({ truck, row: calendarRow(truck.id, days, data?.trips ?? [], data?.plans ?? []) })),
-    [trucks, days, data],
-  );
 
-  const dayWidth = count <= 7 ? 120 : 92;
-  const cols = `minmax(150px,170px) repeat(${count}, minmax(${dayWidth}px, 1fr))`;
+  const dayWidth = density === "full" && count <= 7 ? 120 : minDay;
+  const cols = `${truckCol}px repeat(${count}, minmax(${dayWidth}px, 1fr))`;
 
   // --- Scrolling: keep the day in view while weeks are added, extend at the edges.
   const scroller = useRef<HTMLDivElement>(null);
@@ -106,14 +152,16 @@ export function CalendarView({
   const measure = useCallback(() => {
     const el = scroller.current;
     if (!el) return null;
-    const left = el.scrollLeft + TRUCK_COL;
+    const left = el.scrollLeft + truckCol;
     const right = el.scrollLeft + el.clientWidth;
     const seen = headers().filter((h) => h.offsetLeft + h.offsetWidth > left + 4 && h.offsetLeft < right - 4);
     return seen.length ? { first: seen[0], last: seen[seen.length - 1] } : null;
-  }, []);
+  }, [truckCol]);
   const updateVisible = useCallback(() => {
     const m = measure();
-    setVisible(m ? { first: m.first.dataset.day!, last: m.last.dataset.day! } : null);
+    const next = m ? { first: m.first.dataset.day!, last: m.last.dataset.day! } : null;
+    // Same days = same state: no re-render of the grid on every scrolled pixel.
+    setVisible((prev) => (prev?.first === next?.first && prev?.last === next?.last ? prev : next));
   }, [measure]);
 
   /** Load one more week before / after, keeping what's on screen in place. */
@@ -122,7 +170,11 @@ export function CalendarView({
       if (extending.current) return;
       const m = measure();
       const el = scroller.current;
-      if (m && el) keep.current = { day: m.first.dataset.day!, offset: m.first.offsetLeft - el.scrollLeft };
+      // At the very start the grid's margin shows: flush with the truck
+      // column instead, or a strip of the day before would peek out.
+      if (m && el) {
+        keep.current = { day: m.first.dataset.day!, offset: Math.min(m.first.offsetLeft - el.scrollLeft, truckCol) };
+      }
       extending.current = true;
       setRange(({ from: f }) => {
         let start = side === "before" ? addDays(f, -7) : f;
@@ -135,7 +187,7 @@ export function CalendarView({
         return { from: start, days: n };
       });
     },
-    [count, measure],
+    [count, measure, truckCol],
   );
 
   useEffect(() => {
@@ -155,14 +207,78 @@ export function CalendarView({
     // The date range label follows on the next frame.
     const id = requestAnimationFrame(updateVisible);
     return () => cancelAnimationFrame(id);
-  }, [from, count, isLoading, updateVisible]);
+  }, [from, count, density, isLoading, updateVisible]);
 
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
     updateVisible();
+    // The whole period fits on screen: leave it as picked (arrows and dragging add weeks).
+    if (el.scrollWidth <= el.clientWidth) return;
     if (el.scrollLeft < EDGE) extend("before");
     else if (el.scrollLeft + el.clientWidth > el.scrollWidth - EDGE) extend("after");
+  };
+
+  const onPan = useDragPan(extend);
+
+  /** The day under the pointer (null over the truck column). */
+  const dayAt = (x: number): string | null => {
+    const el = scroller.current;
+    if (!el || x < el.getBoundingClientRect().left + truckCol) return null;
+    const h = headers().find((d) => {
+      const r = d.getBoundingClientRect();
+      return x >= r.left && x < r.right;
+    });
+    return h?.dataset.day ?? null;
+  };
+  const grabbed = useRef<string | null>(null);
+
+  // A trip dragged by its header: onto another truck's row, or along its own
+  // row to other dates (it moves by as many days as the pointer did).
+  const truckById = useMemo(() => new Map(trucks.map((x) => [x.id, x])), [trucks]);
+  const { dragged, over, onPointerDown: onTripDrag } = useBoardDrag<CalendarTrip, `truck:${string}` | `shift:${number}`>({
+    ghostWidth: 260,
+    targetAt: (trip, under, _y, x) => {
+      const to = truckById.get(under.closest<HTMLElement>("[data-calendar-truck]")?.dataset.calendarTruck ?? "");
+      if (!to) return null;
+      if (to.id !== trip.truckId) return takesTrips(to) ? `truck:${to.id}` : null;
+      const day = dayAt(x);
+      if (!day || !grabbed.current || !canPlan(to)) return null;
+      const n = daysBetween(grabbed.current, day);
+      return shiftTrip(trip, n) ? `shift:${n}` : null;
+    },
+    onDrop: (trip, target) => {
+      const from = truckById.get(trip.truckId);
+      if (target.startsWith("shift:")) {
+        const n = Number(target.slice("shift:".length));
+        const moved = shiftTrip(trip, n);
+        if (moved) onShift(trip, moved, n);
+        return;
+      }
+      const to = truckById.get(target.slice("truck:".length));
+      if (from && to) onReassign(trip, from, to);
+    },
+  });
+  const startTripDrag = (trip: CalendarTrip, e: ReactPointerEvent<HTMLElement>) => {
+    grabbed.current = dayAt(e.clientX);
+    onTripDrag(trip, e);
+  };
+
+  // While a trip is dragged to other dates, its row already shows them.
+  const preview = useMemo(
+    () => (dragged && over?.startsWith("shift:") ? shiftTrip(dragged, Number(over.slice("shift:".length))) : null),
+    [dragged, over],
+  );
+  const previewSpan = preview && tripSpan(preview);
+  const rows = useMemo(() => {
+    const trips = (data?.trips ?? []).map((x) => (x.id === preview?.id ? preview : x));
+    return trucks.map((truck) => ({ truck, row: calendarRow(truck.id, days, trips, data?.plans ?? []) }));
+  }, [trucks, days, data, preview]);
+
+  const rowDrop = (truck: BoardTruck): RowDrop => {
+    if (!dragged || dragged.truckId === truck.id) return null;
+    if (over === `truck:${truck.id}`) return "over";
+    return takesTrips(truck) ? null : "no";
   };
 
   /** Arrows: a week along; past the loaded days, load another one. */
@@ -175,15 +291,31 @@ export function CalendarView({
     else el.scrollBy({ left: dir * 7 * w, behavior: "smooth" });
   };
 
-  const reset = (p: Span) => {
+  const show = (p: Span, start: string, n: number | null) => {
     setPreset(p);
     keep.current = "start";
-    setRange({ from: weekStart(today), days: p === "queue" ? null : p });
+    // Same range again: nothing re-renders, so go back to its start here.
+    if (scroller.current) scroller.current.scrollLeft = 0;
+    setRange({ from: start, days: n });
+  };
+  const reset = (p: Exclude<Span, "custom">) => show(p, weekStart(today), p === "queue" ? null : p);
+  /** "Today": the same period, from this week (a custom one keeps its length). */
+  const [customDays, setCustomDays] = useState(7);
+  const goToday = () => (preset === "custom" ? show("custom", weekStart(today), customDays) : reset(preset));
+
+  /** Another size, the same first day on screen. */
+  const pickDensity = (d: Density) => {
+    const el = scroller.current;
+    const m = measure();
+    keep.current =
+      m && el && el.scrollLeft > EDGE ? { day: m.first.dataset.day!, offset: LAYOUT[d].truckCol } : "start";
+    localStorage.setItem(DENSITY_KEY, d);
+    setDensity(d);
   };
 
   const shown = visible ?? { first: from, last: days[days.length - 1] };
   const rangeLabel = `${format(parseISO(shown.first), "d MMM", { locale })} – ${format(parseISO(shown.last), "d MMM yyyy", { locale })}`;
-  const dim = (tripId: string | undefined) => focus !== null && tripId !== focus && "opacity-35";
+  const dim = (tripId: string | undefined) => !dragged && focus !== null && tripId !== focus && "opacity-35";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -207,13 +339,13 @@ export function CalendarView({
         </button>
         <button
           type="button"
-          onClick={() => reset(preset)}
+          onClick={goToday}
           className="rounded-md border px-3 py-1 text-sm hover:bg-accent"
         >
           {t("today")}
         </button>
         <div role="group" aria-label={t("span")} className="flex rounded-lg border bg-muted p-0.5">
-          {(["queue", 7, 14] as const).map((n) => (
+          {(["queue", 7, 14, 30] as const).map((n) => (
             <button
               key={n}
               type="button"
@@ -227,6 +359,14 @@ export function CalendarView({
               {n === "queue" ? t("toQueueEnd") : t("days", { count: n })}
             </button>
           ))}
+          <CustomPeriod
+            active={preset === "custom"}
+            shown={shown}
+            onApply={(start, n) => {
+              setCustomDays(n);
+              show("custom", start, n);
+            }}
+          />
         </div>
         {isFetching && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
         <Legend />
@@ -240,47 +380,99 @@ export function CalendarView({
         <div
           ref={scroller}
           onScroll={onScroll}
+          onPointerDown={onPan}
+          data-board-scroll
           // No side padding here: the sticky truck column has to sit at the very edge.
-          className="relative min-h-0 flex-1 overflow-auto pb-4"
+          className="relative min-h-0 flex-1 cursor-grab overflow-auto pb-4 data-panning:cursor-grabbing data-panning:[&_*]:cursor-grabbing"
           onMouseLeave={() => setFocus(null)}
         >
           <div
             // overflow-clip, not hidden: sticky header and truck column stay live.
             className="mx-4 grid overflow-clip rounded-xl border text-sm"
-            style={{ gridTemplateColumns: cols, minWidth: 170 + count * dayWidth }}
+            style={{ gridTemplateColumns: cols, minWidth: truckCol + count * dayWidth }}
           >
             {/* Header */}
-            <div className="sticky top-0 left-0 z-30 border-r border-b bg-muted" />
+            <div className="sticky top-0 left-0 z-30 flex items-center border-r border-b bg-muted px-2">
+              <div role="group" aria-label={t("density.label")} className="flex rounded-md border bg-background/60 p-0.5">
+                {DENSITIES.map(([d, Icon]) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => pickDensity(d)}
+                    aria-pressed={density === d}
+                    aria-label={t(`density.${d}`)}
+                    title={t(`density.${d}`)}
+                    className={cn(
+                      "flex h-6 w-7 items-center justify-center rounded transition-colors",
+                      density === d
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
             {days.map((d) => (
               <div
                 key={d}
                 data-day={d}
                 className={cn(
-                  "sticky top-0 z-20 border-r border-b bg-muted px-2 py-1.5 text-center text-xs text-muted-foreground last:border-r-0",
+                  "sticky top-0 z-20 border-r border-b bg-muted py-1.5 text-center text-xs text-muted-foreground last:border-r-0",
+                  density !== "full" && "flex flex-col justify-center leading-tight",
+                  isShaded(d) && "bg-[color-mix(in_oklab,var(--color-foreground)_7%,var(--color-muted))]",
                   d === today && "bg-[color-mix(in_oklab,var(--color-primary)_12%,var(--color-muted))] font-semibold text-primary",
+                  // Where the dragged trip would be.
+                  previewSpan &&
+                    previewSpan.first <= d &&
+                    d <= previewSpan.last &&
+                    "bg-primary font-semibold text-primary-foreground",
                 )}
               >
-                <span className="capitalize">{format(parseISO(d), "EEEEEE dd.MM", { locale })}</span>
-                {d === today && <span className="block">{t("todayMark")}</span>}
+                {density === "overview" ? (
+                  <>
+                    <span className="text-[10px] capitalize">{format(parseISO(d), "EEEEEE", { locale })}</span>
+                    <span title={format(parseISO(d), "d MMMM yyyy", { locale })}>{format(parseISO(d), "d")}</span>
+                  </>
+                ) : (
+                  <span className="capitalize">{format(parseISO(d), "EEEEEE dd.MM", { locale })}</span>
+                )}
+                {density === "full" && d === today && <span className="block">{t("todayMark")}</span>}
               </div>
             ))}
 
-            {rows.map(({ truck, row }) => (
-              <TruckRow
-                key={truck.id}
-                truck={truck}
-                bars={row.bars}
-                lanes={row.lanes}
-                cells={row.cells}
-                span={count}
-                today={today}
-                canPlan={canPlan(truck)}
-                dim={dim}
-                setFocus={setFocus}
-                onOpenPlan={(date) => onOpenPlan(truck, date)}
-                onOpenTask={() => onOpenTask(truck)}
-              />
-            ))}
+            {rows.map(({ truck, row }) => {
+              const shared = {
+                truck,
+                now,
+                truckCol,
+                bars: row.bars,
+                lanes: row.lanes,
+                dim,
+                setFocus,
+                onOpenTask: (tripId: string) => onOpenTask(truck, tripId),
+                onOpenMemo: canPlan(truck) ? () => onOpenMemo(truck) : undefined,
+                draggedId: dragged?.id,
+                previewing: !!preview,
+                drop: rowDrop(truck),
+                onTripDrag: startTripDrag,
+              };
+              return density === "full" ? (
+                <TruckRow
+                  key={truck.id}
+                  {...shared}
+                  cells={row.cells}
+                  span={count}
+                  today={today}
+                  canPlan={canPlan(truck)}
+                  onOpenPlan={(date) => onOpenPlan(truck, date)}
+                  onDeleteDraft={(date) => onDeleteDraft(truck, date)}
+                />
+              ) : (
+                <SmallTruckRow key={truck.id} {...shared} view={density} days={days} />
+              );
+            })}
           </div>
         </div>
       )}
@@ -288,8 +480,76 @@ export function CalendarView({
   );
 }
 
+/** "Period": any from–to dates, up to MAX_DAYS. Opens with the days on screen. */
+function CustomPeriod({
+  active,
+  shown,
+  onApply,
+}: {
+  active: boolean;
+  shown: { first: string; last: string };
+  onApply: (from: string, days: number) => void;
+}) {
+  const t = useTranslations("planner.calendar");
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const n = periodDays(start, end, MAX_DAYS);
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(v) => {
+        if (v) {
+          setStart(shown.first);
+          setEnd(shown.last);
+        }
+        setOpen(v);
+      }}
+    >
+      <PopoverTrigger
+        aria-pressed={active}
+        className={cn(
+          "flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors",
+          active ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
+        {t("custom")}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto">
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!n) return;
+            onApply(start, n);
+            setOpen(false);
+          }}
+        >
+          <div className="flex gap-2">
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("customFrom")}
+              <Input type="date" required value={start} onChange={(e) => setStart(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("customTo")}
+              <Input type="date" required min={start} value={end} onChange={(e) => setEnd(e.target.value)} />
+            </label>
+          </div>
+          {start && end && !n && (
+            <p role="alert" className="text-xs text-destructive">{t("customError", { max: MAX_DAYS })}</p>
+          )}
+          <Button type="submit" size="sm" disabled={!n}>{t("customApply")}</Button>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function TruckRow({
   truck,
+  now,
+  truckCol,
   bars,
   lanes,
   cells,
@@ -300,9 +560,17 @@ function TruckRow({
   setFocus,
   onOpenPlan,
   onOpenTask,
+  onDeleteDraft,
+  onOpenMemo,
+  draggedId,
+  previewing,
+  drop,
+  onTripDrag,
 }: {
   truck: BoardTruck;
-  bars: CalendarBar[];
+  now: string;
+  truckCol: number;
+  bars: PackedBar[];
   lanes: number;
   cells: CalendarCell[];
   span: number;
@@ -311,27 +579,57 @@ function TruckRow({
   dim: (tripId: string | undefined) => string | false;
   setFocus: (id: string | null) => void;
   onOpenPlan: (date: string) => void;
-  onOpenTask: () => void;
+  onOpenTask: (tripId: string) => void;
+  onDeleteDraft: (date: string) => void;
+  /** Undefined when the plan (and the note in it) isn't mine to open. */
+  onOpenMemo?: () => void;
+  /** The trip being dragged (of any truck). */
+  draggedId: string | undefined;
+  /** ...and shown at its new dates. */
+  previewing: boolean;
+  drop: RowDrop;
+  onTripDrag: (trip: CalendarTrip, e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const t = useTranslations("planner");
+  const dropCls = rowDropClass(drop);
   return (
     <>
-      <div className="sticky left-0 z-10 row-span-2 flex flex-col justify-center gap-1 border-r border-b bg-background px-2.5 py-2">
-        <LicensePlate plate={truck.plate} className="self-start" />
+      <div
+        data-calendar-truck={truck.id}
+        className={cn(
+          "sticky left-0 z-10 row-span-2 flex flex-col justify-center gap-1 border-r border-b bg-background px-2.5 py-2",
+          truckDropClass(drop),
+        )}
+      >
+        <span className="flex items-center justify-between gap-1">
+          <LicensePlate plate={truck.plate} />
+          <MemoButton memo={truck.memo} onOpen={onOpenMemo} />
+        </span>
         <span className="truncate text-xs text-muted-foreground">
           {truck.driver ? fullName(truck.driver) : t("noDriver")}
         </span>
+        <IdleBadge truck={truck} now={now} className="self-start" />
       </div>
       {/* Trip frames */}
-      <div className="relative" style={{ gridColumn: `2 / span ${span}`, height: lanes * LANE_H }}>
-        {bars.map((bar) => (
+      <div data-calendar-truck={truck.id} className={cn("relative", dropCls)} style={{
+          gridColumn: `2 / span ${span}`,
+          height: lanes * LANE_H,
+          backgroundImage: cells.length ? dayStripes(cells[0].date, span) : undefined,
+        }}>
+        {bars.map(({ bar, x0, x1, lane }) => (
           <TripHeader
             key={bar.trip.id}
             bar={bar}
+            x0={x0}
+            x1={x1}
+            lane={lane}
+            truckCol={truckCol}
             span={span}
             dim={dim(bar.trip.id)}
             onFocus={() => setFocus(bar.trip.id)}
-            onOpen={onOpenTask}
+            onOpen={() => onOpenTask(bar.trip.id)}
+            dragging={draggedId === bar.trip.id && !previewing}
+            onDrag={bar.trip.status === "DELIVERED" ? undefined : (e) => onTripDrag(bar.trip, e)}
           />
         ))}
       </div>
@@ -339,14 +637,17 @@ function TruckRow({
       {cells.map((cell, i) => (
         <DayCell
           key={cell.date}
+          truckId={truck.id}
+          dropCls={dropCls}
           cell={cell}
           first={!!cell.bar && (i === cell.bar.start && !cell.bar.cutStart)}
           last={!!cell.bar && (i === cell.bar.end && !cell.bar.cutEnd)}
           today={cell.date === today}
           canPlan={canPlan}
-          dim={dim(cell.bar?.trip.id)}
-          onFocus={() => setFocus(cell.bar?.trip.id ?? null)}
+          dim={dim}
+          onFocus={setFocus}
           onOpen={() => canPlan && onOpenPlan(cell.date)}
+          onDeleteDraft={canPlan ? () => onDeleteDraft(cell.date) : undefined}
         />
       ))}
     </>
@@ -355,26 +656,47 @@ function TruckRow({
 
 function TripHeader({
   bar,
+  x0,
+  x1,
+  lane,
+  truckCol,
   span,
   dim,
   onFocus,
   onOpen,
+  dragging,
+  onDrag,
 }: {
   bar: CalendarBar;
+  /** From–to in days (halves on a day shared with a neighbour) and the lane. */
+  x0: number;
+  x1: number;
+  lane: number;
+  truckCol: number;
   span: number;
   dim: string | false;
   onFocus: () => void;
   onOpen: () => void;
+  dragging: boolean;
+  /** Starts a drag to another truck or date; none = a finished trip stays where it was. */
+  onDrag?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const t = useTranslations("planner.calendar");
   const tStatus = useTranslations("common.tripStatus");
   const queued = isQueued(bar.trip);
   const pct = tripProgress(bar.trip);
-  const width = bar.end - bar.start + 1;
   return (
     <button
       type="button"
       onClick={onOpen}
+      onPointerDown={
+        onDrag &&
+        ((e) => {
+          // Not the calendar's own drag-to-scroll.
+          e.stopPropagation();
+          onDrag(e);
+        })
+      }
       onMouseEnter={onFocus}
       onFocus={onFocus}
       title={`${bar.trip.title}${bar.trip.orderNumber ? ` · № ${bar.trip.orderNumber}` : ""} · ${tStatus(bar.trip.status)}`}
@@ -382,22 +704,24 @@ function TripHeader({
         TONES[bar.tone],
         // overflow-clip, not hidden: the title can stay sticky while scrolling.
         "absolute flex flex-col justify-between overflow-clip border-[1.5px] border-b-0 border-(--tc) bg-(--tt) px-2 pt-1 text-left transition-opacity",
-        bar.lane === 0 ? "rounded-t-[10px]" : "rounded-[10px] border-b-[1.5px]",
+        lane === 0 ? "rounded-t-[10px]" : "rounded-[10px] border-b-[1.5px]",
         queued && "border-dashed",
         bar.cutStart && "rounded-tl-none border-l-0",
         bar.cutEnd && "rounded-tr-none border-r-0",
+        onDrag && "cursor-grab",
         dim,
+        dragging && "opacity-40",
       )}
       style={{
-        left: `calc(${(bar.start / span) * 100}% + 2px)`,
-        width: `calc(${(width / span) * 100}% - 4px)`,
-        top: bar.lane * LANE_H + 6,
-        height: LANE_H - (bar.lane === 0 ? 5 : 8),
+        left: `calc(${(x0 / span) * 100}% + 2px)`,
+        width: `calc(${((x1 - x0) / span) * 100}% - 4px)`,
+        top: lane * LANE_H + 6,
+        height: LANE_H - (lane === 0 ? 5 : 8),
       }}
     >
       <span className="flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap">
         {/* Stays next to the truck column while a long trip scrolls by. */}
-        <span className="sticky flex min-w-0 items-center gap-1.5" style={{ left: TRUCK_COL + 8 }}>
+        <span className="sticky flex min-w-0 items-center gap-1.5" style={{ left: truckCol + 8 }}>
           <b className="truncate font-semibold">{bar.trip.title}</b>
           {bar.trip.orderNumber && <em className="truncate text-muted-foreground not-italic">№ {bar.trip.orderNumber}</em>}
         </span>
@@ -413,29 +737,40 @@ function TripHeader({
 }
 
 function DayCell({
+  truckId,
+  dropCls,
   cell,
   first,
   last,
   today,
   canPlan,
-  dim,
+  dim: dimOf,
   onFocus,
   onOpen,
+  onDeleteDraft,
 }: {
+  truckId: string;
+  dropCls: string | false;
   cell: CalendarCell;
   first: boolean;
   last: boolean;
   today: boolean;
   canPlan: boolean;
-  dim: string | false;
-  onFocus: () => void;
+  dim: (tripId: string | undefined) => string | false;
+  onFocus: (tripId: string | null) => void;
   onOpen: () => void;
+  onDeleteDraft?: () => void;
 }) {
   const t = useTranslations("planner.calendar");
-  const bar = cell.bar;
-  const free = !bar && cell.chips.length === 0;
+  const { next } = cell;
+  // On a shared day each trip frames and colours its own half instead.
+  const bar = next ? null : cell.bar;
+  const dim = next ? dimOf(cell.bar?.trip.id) && dimOf(next.trip.id) : dimOf(bar?.trip.id);
+  const free = !cell.bar && cell.chips.length === 0;
+  const shade = isShaded(cell.date) ? `linear-gradient(${SHADE}, ${SHADE})` : undefined;
   return (
     <div
+      data-calendar-truck={truckId}
       role={canPlan ? "button" : undefined}
       tabIndex={canPlan ? 0 : undefined}
       onClick={onOpen}
@@ -445,52 +780,113 @@ function DayCell({
           onOpen();
         }
       }}
-      onMouseEnter={onFocus}
+      onMouseEnter={() => onFocus(cell.bar?.trip.id ?? null)}
       className={cn(
-        "flex min-h-16 min-w-0 flex-col gap-0.5 border-r border-b p-1 transition-opacity last:border-r-0",
+        "relative isolate flex min-h-16 min-w-0 flex-col gap-0.5 border-r border-b p-1 transition-opacity last:border-r-0",
         canPlan && "cursor-pointer hover:bg-accent/40",
         bar && [TONES[bar.tone], "border-b-[1.5px] border-b-(--tc) bg-(--tt)"],
         bar && first && "shadow-[inset_1.5px_0_0_var(--tc)]",
         bar && last && "shadow-[inset_-1.5px_0_0_var(--tc)]",
         bar && first && last && "shadow-[inset_1.5px_0_0_var(--tc),inset_-1.5px_0_0_var(--tc)]",
-        free && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-muted)_6px_12px)]",
-        today && !bar && "bg-primary/5",
+        today && !cell.bar && "bg-primary/5",
         dim,
+        dropCls,
       )}
+      style={
+        shade
+          ? { backgroundImage: `${shade}${free ? `, ${HATCH}` : ""}` }
+          : free
+            ? { backgroundImage: HATCH }
+            : undefined
+      }
     >
-      {cell.chips.map((chip) => (
-        <StopChip key={chip.stopId} chip={chip} />
-      ))}
+      {next &&
+        [cell.bar!, next].map((half, i) => (
+          <span
+            key={half.trip.id}
+            aria-hidden="true"
+            onMouseEnter={() => onFocus(half.trip.id)}
+            className={cn(
+              TONES[half.tone],
+              "absolute inset-y-0 -z-10 w-1/2 border-b-[1.5px] border-(--tc) bg-(--tt) transition-opacity",
+              i === 0 ? "left-0" : "right-0 border-l-[1.5px]",
+              i === 0 && first && "shadow-[inset_1.5px_0_0_var(--tc)]",
+              i === 1 && next.end === next.start && !next.cutEnd && "shadow-[inset_-1.5px_0_0_var(--tc)]",
+              dimOf(half.trip.id),
+            )}
+            style={{ backgroundImage: shade }}
+          />
+        ))}
+      {next ? (
+        // Each trip's stops in its own half, the place only: the time is in the tooltip.
+        <div className="grid grid-cols-2 gap-x-1.5">
+          {[cell.bar!, next].map((half) => (
+            <div
+              key={half.trip.id}
+              onMouseEnter={() => onFocus(half.trip.id)}
+              className={cn("flex min-w-0 flex-col gap-0.5 transition-opacity", dimOf(half.trip.id))}
+            >
+              {cell.chips
+                .filter((chip) => chip.tripId === half.trip.id)
+                .map((chip) => (
+                  <StopChip key={chip.stopId} chip={chip} placeOnly />
+                ))}
+            </div>
+          ))}
+        </div>
+      ) : (
+        cell.chips.map((chip) => <StopChip key={chip.stopId} chip={chip} />)
+      )}
       {cell.transit && (
         <span className="truncate rounded bg-muted px-1 text-xs text-muted-foreground">→ {t("transit")}</span>
       )}
       {cell.plan === "sent" ? (
-        <span className="text-xs text-green-700 dark:text-green-400">✓ {t("planSent")}</span>
+        <span className={cn("text-xs text-green-700 dark:text-green-400", next && "w-1/2 pr-1")}>✓ {t("planSent")}</span>
       ) : cell.plan === "draft" ? (
-        <span className="text-xs text-amber-700 dark:text-amber-400">◷ {t("planDraft")}</span>
-      ) : bar && canPlan ? (
+        <span className={cn("flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400", next && "w-1/2 pr-1")}>
+          <span className="truncate">◷ {t("planDraft")}</span>
+          {onDeleteDraft && (
+            <button
+              type="button"
+              title={t("deleteDraft")}
+              aria-label={t("deleteDraft")}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteDraft();
+              }}
+              // The cell itself opens the plan on Enter / Space.
+              onKeyDown={(e) => e.stopPropagation()}
+              className="ml-auto shrink-0 rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </span>
+      ) : cell.bar && canPlan ? (
         <span className="text-xs text-primary">+ {t("planAdd")}</span>
       ) : null}
     </div>
   );
 }
 
-function StopChip({ chip }: { chip: CalendarChip }) {
-  const t = useTranslations("planner.calendar.stop");
-  const style = CHIP[chip.type];
-  const text = `${t(style.key)} ${chip.place}${chip.time ? ` · ${chip.time}` : ""}`;
+function StopChip({ chip, placeOnly }: { chip: CalendarChip; placeOnly?: boolean }) {
+  const t = useTranslations("planner.calendar.legend");
+  const text = `${chip.place}${chip.time ? ` · ${chip.time}` : ""}`;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span
-          className={cn("truncate rounded px-1 text-xs", style.cls)}
+          className={cn("flex min-w-0 gap-1 text-xs", placeOnly ? "items-start" : "items-center")}
           // Touch: the first tap shows the address instead of opening the plan.
           onPointerDown={(e) => e.pointerType === "touch" && e.stopPropagation()}
         >
-          {text}
+          <StopDot kind={chip.kind} />
+          <span className="sr-only">{t(chip.kind)}</span>
+          <span className={placeOnly ? "-mr-1 line-clamp-2 min-w-0 tracking-tight break-words" : "truncate"}>{placeOnly ? chip.place : text}</span>
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-72">
+        <span className="block font-semibold first-letter:uppercase">{t(chip.kind)}</span>
         {chip.address || text}
         {chip.time && ` · ${chip.time}`}
       </TooltipContent>
@@ -501,10 +897,13 @@ function StopChip({ chip }: { chip: CalendarChip }) {
 function Legend() {
   const t = useTranslations("planner.calendar");
   return (
-    <div className="ml-auto hidden flex-wrap items-center gap-2 text-xs text-muted-foreground xl:flex">
-      <span className={cn("rounded px-1", CHIP.LOADING.cls)}>{t("stop.L")} {t("legend.loading")}</span>
-      <span className={cn("rounded px-1", CHIP.WAYPOINT.cls)}>{t("stop.M")} {t("legend.customs")}</span>
-      <span className={cn("rounded px-1", CHIP.UNLOADING.cls)}>{t("stop.U")} {t("legend.unloading")}</span>
+    <div className="ml-auto hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground xl:flex">
+      {(["loading", "customs", "waypoint", "unloading"] as const).map((kind) => (
+        <span key={kind} className="flex items-center gap-1">
+          <StopDot kind={kind} />
+          {t(`legend.${kind}`)}
+        </span>
+      ))}
       <span className="rounded bg-muted px-1">→ {t("transit")}</span>
     </div>
   );

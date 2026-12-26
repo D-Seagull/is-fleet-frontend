@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ExternalLink, Plus } from "lucide-react";
+import { ExternalLink, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LicensePlate } from "@/components/license-plate";
 import { ChatTab } from "@/components/truck-detail-panel/chat-tab";
-import { TripInfoCard } from "@/components/truck-detail-panel/trip-info-card";
+import { TripEditForm } from "@/components/truck-detail-panel/trip-edit-form";
 import { DayPlanTab } from "@/components/planner/day-plan-tab";
 import { StatusRail } from "@/components/planner/status-rail";
 import { useTripsByTruck } from "@/hooks/use-trips";
@@ -19,13 +19,14 @@ export type PlannerTab = "chat" | "task" | "plan";
 
 /**
  * The side panel of a board card: the trip chat (or the driver's DMs when
- * there is no trip), the task (the current trip, or a new one) and the day
+ * there is no trip), the task (the editor of the current trip or the picked one, or a new one) and the day
  * plan. The full truck panel stays one click away.
  */
 export function PlannerPanel({
   truck,
   today,
   date,
+  tripId,
   initialTab,
   onNewTask,
   onOpenTruck,
@@ -34,6 +35,8 @@ export function PlannerPanel({
   today: string;
   /** The day the "План на день" tab opens on (the calendar's cell). */
   date?: string;
+  /** The trip to edit in "Завдання" (a calendar bar) instead of the current one. */
+  tripId?: string;
   initialTab?: PlannerTab;
   /** Idle truck: open the new-task form. */
   onNewTask: () => void;
@@ -44,12 +47,15 @@ export function PlannerPanel({
   const tPanel = useTranslations("truckPanel.tabs");
   const tStatus = useTranslations("common.tripStatus");
   const me = useAuthStore((s) => s.user);
-  const { data: trips = [] } = useTripsByTruck(truck.id);
+  const { data: trips = [], isLoading } = useTripsByTruck(truck.id);
   const trip = trips.find((x) => x.id === truck.trip?.id) ?? null;
   const stops = useMemo(
     () => [...(trip?.stops ?? [])].sort((a, b) => a.order - b.order),
     [trip],
   );
+
+  const taskId = tripId ?? truck.trip?.id;
+  const task = trips.find((x) => x.id === taskId && !x.deletedAt) ?? null;
 
   // Same rules as the truck panel and the server.
   const canChat =
@@ -129,10 +135,16 @@ export function PlannerPanel({
 
           <TabsContent
             value="task"
-            className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 py-3"
+            // Stays mounted: a look at the chat must not lose what is typed.
+            forceMount
+            className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 pt-3 data-[state=inactive]:hidden"
           >
-            {trip ? (
-              <TripInfoCard trip={trip} truckId={truck.id} />
+            {task ? (
+              <TripEditForm key={task.id} trip={task} truckId={truck.id} inline />
+            ) : isLoading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
             ) : (
               <div className="flex flex-col items-center gap-3 py-12 text-center">
                 <p className="text-sm text-muted-foreground">

@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "memo": {
+      "title": "Note to self",
+      "hint": "only you can see it",
+      "placeholder": "Anything worth remembering about this truck: condition, agreements, contacts…",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Not saved"
+    },
+    "shift": {
+      "title": "Change the task dates?",
+      "note": "The driver will get a chat message with the new dates.",
+      "confirm": "Change and notify",
+      "message": "Task dates changed",
+      "done": "Dates changed, the driver has been messaged",
+      "failed": "Couldn't change the dates"
+    },
     "title": "Planner",
     "scopeLabel": "Whose trucks",
     "scopeMy": "My trucks",
@@ -647,7 +663,8 @@
       "FREE": "Free",
       "LOADING": "Loading",
       "UNLOADING": "Unloading",
-      "SCHEDULED": "Planned"
+      "SCHEDULED": "Planned",
+      "REPAIR": "Repair"
     },
     "day": {
       "today": "today",
@@ -663,7 +680,9 @@
       "confirm": "Move",
       "finish": "Finish trip",
       "failed": "Could not change the trip status",
-      "scheduleFailed": "Could not move the card"
+      "scheduleFailed": "Could not move the card",
+      "repairKept": "{plate}: in repair. The card stays in its column until the trip is finished",
+      "repairFailed": "Could not change the repair mark"
     },
     "dayPlan": {
       "button": "Day plan",
@@ -702,6 +721,10 @@
       "sentAt": "Sent {time}",
       "saved": "Plan saved",
       "sentToast": "Plan sent to the driver",
+      "deleteDraft": "Delete draft",
+      "deleteTitle": "Delete this draft plan?",
+      "deleted": "Draft deleted",
+      "deleteFailed": "Couldn't delete the draft",
       "failed": "Couldn't save the plan",
       "alarmTitle": "Day plan",
       "msg": {
@@ -759,18 +782,37 @@
       "transit": "transit",
       "planSent": "plan",
       "planDraft": "draft",
+      "deleteDraft": "Delete draft",
       "planAdd": "plan",
-      "stop": {
-        "L": "L",
-        "M": "C",
-        "U": "U"
-      },
       "legend": {
         "loading": "loading",
-        "customs": "customs / waypoint",
+        "customs": "customs",
+        "waypoint": "waypoint",
         "unloading": "unloading"
       },
-      "toQueueEnd": "Whole queue"
+      "toQueueEnd": "Whole queue",
+      "density": {
+        "label": "Plan size",
+        "full": "Detailed",
+        "compact": "Compact",
+        "overview": "Overview"
+      },
+      "custom": "Custom",
+      "customFrom": "From",
+      "customTo": "To",
+      "customApply": "Show",
+      "customError": "The end can't be before the start; {max} days at most."
+    },
+    "order": {
+      "reset": "Back to automatic order",
+      "failed": "Could not save the card order"
+    },
+    "handover": {
+      "label": "Hand over to",
+      "title": "Hand over {plate}?",
+      "desc": "The truck and its open trips will go to {name}. The managers and the driver will be notified.",
+      "confirm": "Hand over",
+      "failed": "Could not hand over the truck"
     }
   },
   "truckPanel": {
@@ -819,6 +861,8 @@
       "edited": "edited",
       "tripDocuments": "Trip documents",
       "editTripInfo": "Edit trip info",
+      "saved": "Task saved",
+      "saveFailed": "Couldn't save the task",
       "add": "Add",
       "loadingStops": "Loading stops",
       "unloadingStops": "Unloading stops",

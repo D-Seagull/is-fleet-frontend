@@ -54,6 +54,16 @@ export function weekStart(date: string): string {
 export const calendarDays = (from: string, n: number) =>
   Array.from({ length: n }, (_, i) => addDays(from, i));
 
+/** Whole days from `a` to `b`. */
+export const daysBetween = (a: string, b: string) =>
+  Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+
+/** Days in a picked period, both ends included; null = not a valid one. */
+export function periodDays(from: string, to: string, max: number): number | null {
+  const n = daysBetween(from, to) + 1;
+  return n >= 1 && n <= max ? n : null;
+}
+
 /** Done share of the order's 8 steps, 0–100 (queued trips show none). */
 export function tripProgress(trip: Pick<CalendarTrip, "status" | "loaded">): number {
   return Math.round((flowIndex(trip.status, trip.loaded) / (FLOW_STEPS.length - 1)) * 100);
@@ -70,6 +80,33 @@ export function tripSpan(trip: Pick<CalendarTrip, "stops">): { first: string; la
     .filter((d): d is string => !!d)
     .sort();
   return dates.length ? { first: dates[0], last: dates[dates.length - 1] } : null;
+}
+
+/**
+ * The trip with its dates moved by `days`. Once the load is on, the loadings
+ * before the first unloading have happened and stay; null = nothing to move,
+ * or a stop would land before such a loading. Same rule as the server's
+ * (`shiftStops` in trips/shift-stops.ts), which has the last word.
+ */
+export function shiftTrip(trip: CalendarTrip, days: number): CalendarTrip | null {
+  const { stops } = trip;
+  const firstUnloading = stops.findIndex((s) => s.type === "UNLOADING");
+  const lead = firstUnloading === -1 ? stops : stops.slice(0, firstUnloading);
+  const done = trip.loaded ? lead.map((s) => s.type).lastIndexOf("LOADING") + 1 : 0;
+  const kept = stops.slice(0, done);
+  const moved = stops.slice(done).map((s) =>
+    s.windowDate
+      ? {
+          ...s,
+          windowDate: addDays(s.windowDate, days),
+          windowEndDate: s.windowEndDate ? addDays(s.windowEndDate, days) : null,
+        }
+      : s,
+  );
+  if (days === 0 || !moved.some((s) => s.windowDate)) return null;
+  const lastDone = tripSpan({ stops: kept })?.last;
+  if (lastDone && moved.some((s) => s.windowDate && s.windowDate < lastDone)) return null;
+  return { ...trip, stops: [...kept, ...moved] };
 }
 
 /** Stop types the calendar shows (parkings and ferries stay in the day plan). */
@@ -132,10 +169,31 @@ export function placeCode(address: string | null | undefined): string | null {
 const windowOf = (s: CalendarStop) =>
   s.windowStart && !(s.windowStart === "00:00" && (!s.windowEnd || s.windowEnd === "00:00")) ? (s.windowEnd && s.windowEnd !== s.windowStart ? `${s.windowStart}–${s.windowEnd}` : s.windowStart) : "";
 
+/**
+ * What a stop is on the calendar. Customs is not a stop type of its own, only
+ * a WAYPOINT named so — in the driver's language, or typed by hand.
+ */
+export type StopKind = "loading" | "customs" | "waypoint" | "unloading";
+
+const CUSTOMS = /custom|кастом|митн|тамож|\bceln|zoll|muitin|douan|dogan|aduan/i;
+
+export function stopKind(s: Pick<CalendarStop, "type" | "name">): StopKind {
+  if (s.type === "LOADING") return "loading";
+  if (s.type === "UNLOADING") return "unloading";
+  return CUSTOMS.test(s.name ?? "") ? "customs" : "waypoint";
+}
+
+/**
+ * The address before the stop's label: a waypoint's label comes in the
+ * driver's language ("Odprawa celna"); it stays in the tooltip.
+ */
+const placeOf = (s: CalendarStop) =>
+  placeCode(s.address) ?? (s.address?.trim().slice(0, 24) || s.name || "");
+
 export interface CalendarChip {
   stopId: string;
   tripId: string;
-  type: StopType;
+  kind: StopKind;
   /** Country + postcode, or the stop's name / start of the address. */
   place: string;
   time: string;
@@ -152,13 +210,14 @@ export interface CalendarBar {
   cutEnd: boolean;
   /** Colour of the trip, 0–3, different from its neighbours in the row. */
   tone: number;
-  lane: number;
 }
 
 export interface CalendarCell {
   date: string;
-  /** The trip whose frame the cell belongs to (the earliest-lane one). */
+  /** The trip whose frame the cell belongs to (the top-lane one). */
   bar: CalendarBar | null;
+  /** The trip that starts in the second half of the day, `bar` ending in the first. */
+  next: CalendarBar | null;
   chips: CalendarChip[];
   /** Inside a trip, no stop that day. */
   transit: boolean;
@@ -167,14 +226,14 @@ export interface CalendarCell {
 
 export interface CalendarRow {
   truckId: string;
-  bars: CalendarBar[];
+  bars: PackedBar[];
   lanes: number;
   cells: CalendarCell[];
 }
 
 /**
  * One truck's row: the trip frames laid out in lanes (overlapping trips go
- * one under another), and per day its stops and plan state. Trips without a
+ * one under another, back-to-back ones share a day), and per day its stops and plan state. Trips without a
  * dated stop, or outside the days, are left out.
  */
 export function calendarRow(
@@ -193,13 +252,9 @@ export function calendarRow(
     )
     .sort((a, b) => a.span.first.localeCompare(b.span.first) || a.span.last.localeCompare(b.span.last));
 
-  const laneEnds: number[] = [];
-  const bars: CalendarBar[] = spans.map(({ trip, span }, i) => {
+  const { bars, lanes } = packBars(spans.map(({ trip, span }, i) => {
     const start = span.first < first ? 0 : days.indexOf(span.first);
     const end = span.last > last ? days.length - 1 : days.indexOf(span.last);
-    let lane = laneEnds.findIndex((e) => e < start);
-    if (lane === -1) lane = laneEnds.length;
-    laneEnds[lane] = end;
     return {
       trip,
       start,
@@ -207,32 +262,100 @@ export function calendarRow(
       cutStart: span.first < first,
       cutEnd: span.last > last,
       tone: i % 4,
-      lane,
     };
-  });
+  }));
 
   const planOn = new Map(plans.filter((p) => p.truckId === truckId).map((p) => [p.date, p.sent]));
   const cells: CalendarCell[] = days.map((date, i) => {
-    const covering = bars.filter((b) => b.start <= i && i <= b.end).sort((a, b) => a.lane - b.lane);
-    const chips: CalendarChip[] = covering
-      .flatMap((b) =>
-        b.trip.stops
-          .filter((s) => s.windowDate === date && CALENDAR_STOP_TYPES.includes(s.type))
-          .map((s) => ({
-            stopId: s.id,
-            tripId: b.trip.id,
-            type: s.type,
-            // The address before the stop's label: a waypoint's label comes in
-            // the driver's language ("Odprawa celna"); it stays in the tooltip.
-            place: placeCode(s.address) ?? (s.address?.trim().slice(0, 24) || s.name || ""),
-            time: windowOf(s),
-            address: [s.name, s.address].filter(Boolean).join(" · "),
-          })),
-      )
-      .sort((a, b) => a.time.localeCompare(b.time));
+    const covering = bars
+      .filter((p) => p.bar.start <= i && i <= p.bar.end)
+      .sort((a, b) => a.lane - b.lane || a.x0 - b.x0);
+    const next = covering[1]?.lane === covering[0]?.lane ? (covering[1]?.bar ?? null) : null;
+    const chipsOf = ({ bar }: PackedBar): CalendarChip[] =>
+      bar.trip.stops
+        .filter((s) => s.windowDate === date && CALENDAR_STOP_TYPES.includes(s.type))
+        .map((s) => ({
+          stopId: s.id,
+          tripId: bar.trip.id,
+          kind: stopKind(s),
+          place: placeOf(s),
+          time: windowOf(s),
+          address: [s.name, s.address].filter(Boolean).join(" · "),
+        }));
+    const byTime = (a: CalendarChip, b: CalendarChip) => a.time.localeCompare(b.time);
+    // A split day: first all of the trip that ends, then the one that starts.
+    const chips = next
+      ? covering.flatMap((p) => chipsOf(p).sort(byTime))
+      : covering.flatMap(chipsOf).sort(byTime);
     const plan = planOn.has(date) ? (planOn.get(date) ? "sent" : "draft") : null;
-    return { date, bar: covering[0] ?? null, chips, transit: covering.length > 0 && chips.length === 0, plan };
+    return { date, bar: covering[0]?.bar ?? null, next, chips, transit: covering.length > 0 && chips.length === 0, plan };
   });
 
-  return { truckId, bars, lanes: Math.max(1, laneEnds.length), cells };
+  return { truckId, bars, lanes, cells };
+}
+
+/** A trip bar in its lane, in days from the first shown one (halves allowed). */
+export interface PackedBar {
+  bar: CalendarBar;
+  x0: number;
+  x1: number;
+  lane: number;
+}
+
+/**
+ * The same bars in as few lanes as possible: a trip starting the day another
+ * one ends goes on in its lane, the day split between them.
+ */
+function packBars(bars: CalendarBar[]): { bars: PackedBar[]; lanes: number } {
+  const tails: PackedBar[] = [];
+  const out = bars.map((bar) => {
+    const p: PackedBar = { bar, x0: bar.start, x1: bar.end + 1, lane: tails.length };
+    const free = tails.findIndex((x) => x.bar.end < bar.start);
+    const shared = tails.findIndex(
+      (x) => x.bar.end === bar.start && x.x0 <= bar.start && !x.bar.cutEnd && !bar.cutStart,
+    );
+    if (shared !== -1) {
+      p.lane = shared;
+      p.x0 = bar.start + 0.5;
+      tails[shared].x1 = bar.start + 0.5;
+    } else if (free !== -1) p.lane = free;
+    tails[p.lane] = p;
+    return p;
+  });
+  return { bars: out, lanes: Math.max(1, tails.length) };
+}
+
+export interface BarStop {
+  id: string;
+  kind: StopKind;
+  date: string;
+  time: string;
+  place: string;
+  /** Where on the row, in days from the first shown one. */
+  x: number;
+}
+
+/** The bar's stops on the shown days; several on one day share its width. */
+export function barStops({ bar, x0, x1 }: PackedBar, days: string[]): BarStop[] {
+  const byDay = new Map<number, CalendarStop[]>();
+  for (const s of bar.trip.stops) {
+    const day = s.windowDate && CALENDAR_STOP_TYPES.includes(s.type) ? days.indexOf(s.windowDate) : -1;
+    if (day !== -1) byDay.set(day, [...(byDay.get(day) ?? []), s]);
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a - b)
+    .flatMap(([day, stops]) => {
+      const from = Math.max(day, x0);
+      const to = Math.min(day + 1, x1);
+      return stops
+        .sort((a, b) => windowOf(a).localeCompare(windowOf(b)))
+        .map((s, i) => ({
+          id: s.id,
+          kind: stopKind(s),
+          date: days[day],
+          time: windowOf(s),
+          place: placeOf(s),
+          x: from + ((to - from) * (i + 1)) / (stops.length + 1),
+        }));
+    });
 }

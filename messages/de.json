@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "memo": {
+      "title": "Notiz für mich",
+      "hint": "nur für Sie sichtbar",
+      "placeholder": "Alles Wissenswerte über das Fahrzeug: Zustand, Absprachen, Kontakte…",
+      "saving": "Wird gespeichert…",
+      "saved": "Gespeichert",
+      "failed": "Nicht gespeichert"
+    },
+    "shift": {
+      "title": "Termine des Auftrags ändern?",
+      "note": "Der Fahrer bekommt eine Chatnachricht mit den neuen Terminen.",
+      "confirm": "Ändern und benachrichtigen",
+      "message": "Termine des Auftrags geändert",
+      "done": "Termine geändert, Nachricht an den Fahrer gesendet",
+      "failed": "Termine konnten nicht geändert werden"
+    },
     "title": "Planer",
     "scopeLabel": "Wessen Fahrzeuge",
     "scopeMy": "Meine Fahrzeuge",
@@ -647,7 +663,8 @@
       "FREE": "Frei",
       "LOADING": "Beladung",
       "UNLOADING": "Entladung",
-      "SCHEDULED": "Geplant"
+      "SCHEDULED": "Geplant",
+      "REPAIR": "Reparatur"
     },
     "day": {
       "today": "heute",
@@ -663,7 +680,9 @@
       "confirm": "Verschieben",
       "finish": "Fahrt abschließen",
       "failed": "Status der Fahrt konnte nicht geändert werden",
-      "scheduleFailed": "Karte konnte nicht verschoben werden"
+      "scheduleFailed": "Karte konnte nicht verschoben werden",
+      "repairKept": "{plate}: in Reparatur. Die Karte bleibt in ihrer Spalte, bis die Fahrt beendet ist",
+      "repairFailed": "Reparaturstatus konnte nicht geändert werden"
     },
     "dayPlan": {
       "button": "Tagesplan",
@@ -702,6 +721,10 @@
       "sentAt": "Gesendet {time}",
       "saved": "Plan gespeichert",
       "sentToast": "Plan an den Fahrer gesendet",
+      "deleteDraft": "Entwurf löschen",
+      "deleteTitle": "Planentwurf löschen?",
+      "deleted": "Entwurf gelöscht",
+      "deleteFailed": "Entwurf konnte nicht gelöscht werden",
       "failed": "Plan konnte nicht gespeichert werden",
       "alarmTitle": "Tagesplan",
       "msg": {
@@ -759,18 +782,37 @@
       "transit": "Transit",
       "planSent": "Plan",
       "planDraft": "Entwurf",
+      "deleteDraft": "Entwurf löschen",
       "planAdd": "Plan",
-      "stop": {
-        "L": "B",
-        "M": "Z",
-        "U": "E"
-      },
       "legend": {
         "loading": "Beladung",
-        "customs": "Zoll / Zwischenstopp",
+        "customs": "Zoll",
+        "waypoint": "Zwischenstopp",
         "unloading": "Entladung"
       },
-      "toQueueEnd": "Bis Ende der Warteschlange"
+      "toQueueEnd": "Bis Ende der Warteschlange",
+      "density": {
+        "label": "Plangröße",
+        "full": "Detailliert",
+        "compact": "Kompakt",
+        "overview": "Übersicht"
+      },
+      "custom": "Zeitraum",
+      "customFrom": "Von",
+      "customTo": "Bis",
+      "customApply": "Anzeigen",
+      "customError": "Das Ende darf nicht vor dem Anfang liegen, höchstens {max} Tage."
+    },
+    "order": {
+      "reset": "Automatische Reihenfolge wiederherstellen",
+      "failed": "Reihenfolge konnte nicht gespeichert werden"
+    },
+    "handover": {
+      "label": "Übergeben an",
+      "title": "{plate} übergeben?",
+      "desc": "Der Lkw und seine offenen Fahrten gehen an {name}. Die Manager und der Fahrer werden benachrichtigt.",
+      "confirm": "Übergeben",
+      "failed": "Lkw konnte nicht übergeben werden"
     }
   },
   "truckPanel": {
@@ -819,6 +861,8 @@
       "edited": "bearbeitet",
       "tripDocuments": "Fahrtdokumente",
       "editTripInfo": "Fahrt bearbeiten",
+      "saved": "Auftrag gespeichert",
+      "saveFailed": "Auftrag konnte nicht gespeichert werden",
       "add": "Hinzufügen",
       "loadingStops": "Beladestellen",
       "unloadingStops": "Entladestellen",

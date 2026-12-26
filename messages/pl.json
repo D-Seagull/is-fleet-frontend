@@ -628,6 +628,22 @@
     }
   },
   "planner": {
+    "memo": {
+      "title": "Notatka dla siebie",
+      "hint": "widzisz ją tylko Ty",
+      "placeholder": "Wszystko, co warto pamiętać o pojeździe: stan, ustalenia, kontakty…",
+      "saving": "Zapisuję…",
+      "saved": "Zapisano",
+      "failed": "Nie zapisano"
+    },
+    "shift": {
+      "title": "Zmienić daty zadania?",
+      "note": "Kierowca dostanie na czacie wiadomość z nowymi datami.",
+      "confirm": "Zmień i powiadom",
+      "message": "Zmieniono daty zadania",
+      "done": "Daty zmienione, wysłano wiadomość do kierowcy",
+      "failed": "Nie udało się zmienić dat"
+    },
     "title": "Planer",
     "scopeLabel": "Czyje pojazdy",
     "scopeMy": "Moje pojazdy",
@@ -647,7 +663,8 @@
       "FREE": "Wolny",
       "LOADING": "Załadunek",
       "UNLOADING": "Rozładunek",
-      "SCHEDULED": "Zaplanowane"
+      "SCHEDULED": "Zaplanowane",
+      "REPAIR": "Naprawa"
     },
     "day": {
       "today": "dziś",
@@ -663,7 +680,9 @@
       "confirm": "Przenieś",
       "finish": "Zakończ trasę",
       "failed": "Nie udało się zmienić statusu trasy",
-      "scheduleFailed": "Nie udało się przenieść karty"
+      "scheduleFailed": "Nie udało się przenieść karty",
+      "repairKept": "{plate}: w naprawie. Karta zostaje w kolumnie do zakończenia trasy",
+      "repairFailed": "Nie udało się zmienić oznaczenia naprawy"
     },
     "dayPlan": {
       "button": "Plan dnia",
@@ -702,6 +721,10 @@
       "sentAt": "Wysłano {time}",
       "saved": "Plan zapisany",
       "sentToast": "Plan wysłany kierowcy",
+      "deleteDraft": "Usuń szkic",
+      "deleteTitle": "Usunąć szkic planu?",
+      "deleted": "Szkic usunięty",
+      "deleteFailed": "Nie udało się usunąć szkicu",
       "failed": "Nie udało się zapisać planu",
       "alarmTitle": "Plan dnia",
       "msg": {
@@ -759,18 +782,37 @@
       "transit": "tranzyt",
       "planSent": "plan",
       "planDraft": "szkic",
+      "deleteDraft": "Usuń szkic",
       "planAdd": "plan",
-      "stop": {
-        "L": "Z",
-        "M": "C",
-        "U": "R"
-      },
       "legend": {
         "loading": "załadunek",
-        "customs": "odprawa / punkt pośredni",
+        "customs": "odprawa celna",
+        "waypoint": "punkt pośredni",
         "unloading": "rozładunek"
       },
-      "toQueueEnd": "Do końca kolejki"
+      "toQueueEnd": "Do końca kolejki",
+      "density": {
+        "label": "Rozmiar planu",
+        "full": "Szczegółowo",
+        "compact": "Kompaktowo",
+        "overview": "Przegląd"
+      },
+      "custom": "Okres",
+      "customFrom": "Od",
+      "customTo": "Do",
+      "customApply": "Pokaż",
+      "customError": "Koniec nie może być przed początkiem, maksymalnie {max} dni."
+    },
+    "order": {
+      "reset": "Przywróć kolejność automatyczną",
+      "failed": "Nie udało się zapisać kolejności kart"
+    },
+    "handover": {
+      "label": "Przekaż menedżerowi",
+      "title": "Przekazać {plate}?",
+      "desc": "Ciężarówka wraz z otwartymi trasami przejdzie do: {name}. Menedżerowie i kierowca dostaną powiadomienie.",
+      "confirm": "Przekaż",
+      "failed": "Nie udało się przekazać ciężarówki"
     }
   },
   "truckPanel": {
@@ -819,6 +861,8 @@
       "edited": "edytowano",
       "tripDocuments": "Dokumenty trasy",
       "editTripInfo": "Edytuj trasę",
+      "saved": "Zadanie zapisane",
+      "saveFailed": "Nie udało się zapisać zadania",
       "add": "Dodaj",
       "loadingStops": "Punkty załadunku",
       "unloadingStops": "Punkty rozładunku",

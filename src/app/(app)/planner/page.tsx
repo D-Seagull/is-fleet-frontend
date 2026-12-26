@@ -1,32 +1,51 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, CalendarDays, Columns3 } from "lucide-react";
+import { Loader2, CalendarDays, Columns3, ListRestart } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useBoardStatusMove, usePlannerBoard, useSetScheduled } from "@/hooks/use-planner";
+import {
+  useBoardStatusMove,
+  useDeleteDayPlanDraft,
+  usePlannerBoard,
+  useSetCardOrder,
+  useSetRepair,
+  useSetScheduled,
+  useShiftTripDates,
+} from "@/hooks/use-planner";
+import { useUpdateTruck } from "@/hooks/use-trucks";
+import { useAssignableManagers } from "@/hooks/use-managers";
+import { fullName } from "@/lib/format";
 import { useConfirm } from "@/components/confirm-dialog";
 import { NewTripDialog } from "@/components/truck-detail-panel/new-trip-dialog";
 import { PlannerPanel, type PlannerTab } from "@/components/planner/planner-panel";
 import { useAuthStore } from "@/store/auth";
 import { useBoardDrag } from "@/hooks/use-board-drag";
-import type { TripStatus } from "@/hooks/use-trips";
+import type { StopType, TripStatus } from "@/hooks/use-trips";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import { useSidebar } from "@/components/ui/sidebar";
 import { PageSearch } from "@/components/page-search";
 import { TruckCard } from "@/components/planner/truck-card";
+import { ManagerStrip } from "@/components/planner/manager-strip";
 import { CalendarView } from "@/components/planner/calendar-view";
+import { enqueueMessage } from "@/lib/message-outbox";
+import { composeShiftMessage } from "@/lib/shift-trip";
+import { stopLabel } from "@/lib/stop-types";
+import type { CalendarTrip } from "@/lib/planner-calendar";
 import { ReassignTruckDialog } from "@/components/truck-detail-panel/reassign-truck-dialog";
 import { TruckDetailPanel } from "@/components/truck-detail-panel";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   BOARD_COLUMNS,
   boardMove,
+  displayColumn,
   groupBoard,
+  hasOwnOrder,
   matchesBoardTruck,
+  placeCard,
   type BoardColumn,
   type BoardScope,
   type BoardTruck,
@@ -37,6 +56,7 @@ const COLUMN_DOT: Record<BoardColumn, string> = {
   LOADING: "bg-orange-500",
   UNLOADING: "bg-purple-500",
   SCHEDULED: "bg-emerald-500",
+  REPAIR: "bg-red-500",
 };
 
 /** A light tint of the column's colour behind its lane. */
@@ -45,10 +65,55 @@ const COLUMN_BG: Record<BoardColumn, string> = {
   LOADING: "bg-orange-500/[0.07]",
   UNLOADING: "bg-purple-500/[0.07]",
   SCHEDULED: "bg-emerald-500/[0.08]",
+  REPAIR: "bg-red-500/[0.07]",
 };
 
-/** Where a dragged card can land: a column, or another truck ("truck:<id>"). */
-type DropTarget = BoardColumn | `truck:${string}`;
+/**
+ * Where a dragged card can land: a column; another truck (its trip moves
+ * there); above / below a card of its own column (my order); a manager
+ * (teamlead hands the truck over).
+ */
+type DropTarget = BoardColumn | `${"truck" | "before" | "after" | "manager"}:${string}`;
+
+/** In its own column the middle of a card takes the trip, the edges set the order. */
+const REASSIGN_ZONE = [0.3, 0.7] as const;
+
+/** What the element under the pointer means for the dragged card. */
+function dropTargetAt(truck: BoardTruck, trucks: BoardTruck[], under: Element, y: number): DropTarget | null {
+  if (under.closest("[data-board-strip]")) {
+    const id = under.closest<HTMLElement>("[data-board-manager]")?.dataset.boardManager;
+    return id ? `manager:${id}` : null;
+  }
+  const colEl = under.closest<HTMLElement>("[data-board-column]");
+  if (!colEl) return null;
+  const col = colEl.dataset.boardColumn as BoardColumn;
+  const own = displayColumn(truck) === col;
+
+  const cardEl = under.closest<HTMLElement>("[data-board-truck]");
+  const to = cardEl && trucks.find((x) => x.id === cardEl.dataset.boardTruck);
+  if (cardEl && to && to.id !== truck.id) {
+    // The server needs a driver on the new truck; one standing in repair is no target.
+    const takesTrip = !!truck.trip && !!to.driver && !(to.repair && !to.trip);
+    if (!own) return takesTrip ? `truck:${to.id}` : boardMove(truck, col) ? col : null;
+    const rect = cardEl.getBoundingClientRect();
+    const part = (y - rect.top) / rect.height;
+    if (takesTrip && part > REASSIGN_ZONE[0] && part < REASSIGN_ZONE[1]) return `truck:${to.id}`;
+    return `${part < 0.5 ? "before" : "after"}:${to.id}`;
+  }
+  if (!own) return boardMove(truck, col) ? col : null;
+  if (cardEl) return null; // over itself: stays
+  // Between cards or below the last one: the nearest place.
+  const cards = [...colEl.querySelectorAll<HTMLElement>("[data-board-truck]")].filter(
+    (el) => el.dataset.boardTruck !== truck.id,
+  );
+  const below = cards.find((el) => {
+    const r = el.getBoundingClientRect();
+    return y < r.top + r.height / 2;
+  });
+  if (below) return `before:${below.dataset.boardTruck}`;
+  const last = cards.at(-1);
+  return last ? `after:${last.dataset.boardTruck}` : null;
+}
 
 /** Board or calendar, remembered on this device. */
 const VIEW_KEY = "planner.view";
@@ -80,23 +145,38 @@ export default function PlannerPage() {
   const { data: unreadSummary } = useUnreadSummary();
   const { data: dmUnread } = useDmUnreadSummary();
   const tStatus = useTranslations("common.tripStatus");
+  const tStop = useTranslations("common.stopType");
+  const tActions = useTranslations("common.actions");
+  const shiftTripDates = useShiftTripDates();
+  const deleteDraft = useDeleteDayPlanDraft();
   const confirm = useConfirm();
   const moveStatus = useBoardStatusMove(scope);
   const setScheduled = useSetScheduled(scope);
+  const setRepair = useSetRepair(scope);
+  const setCardOrder = useSetCardOrder(scope);
+  const updateTruck = useUpdateTruck();
   // The new-task form, opened for one truck (drop on Planned / "+ task").
   const [taskFor, setTaskFor] = useState<BoardTruck | null>(null);
   // A card dropped on another truck: move its trip there (the trip keeps
   // its status; the reassign dialog handles a busy target).
-  const [reassign, setReassign] = useState<{ from: BoardTruck; to: BoardTruck } | null>(null);
+  const [reassign, setReassign] = useState<{
+    trip: { id: string; title: string };
+    from: BoardTruck;
+    to: BoardTruck;
+  } | null>(null);
   // The side panel of a card (chat / task / day plan), by truck id so it
   // follows the live board.
-  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string } | null>(null);
+  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string; tripId?: string } | null>(null);
   const panelTruck = panel ? board?.trucks.find((x) => x.id === panel.truckId) ?? null : null;
   const me = useAuthStore((s) => s.user);
   // A manager plans the trucks they manage; a teamlead / admin any of them
   // (same rule as the server).
   const canPlan = (truck: BoardTruck) =>
     (me?.role === "ADMIN" || me?.role === "TEAMLEAD" || truck.manager?.id === me?.id);
+
+  // Handing trucks to another manager by drag is a teamlead's job.
+  const canHandOver = me?.role === "ADMIN" || me?.role === "TEAMLEAD";
+  const { data: managers } = useAssignableManagers(canHandOver);
 
   // Unread per truck, as on My Trucks: the live trip's chat, or — no trip —
   // the direct messages with its driver.
@@ -116,10 +196,47 @@ export default function PlannerPage() {
     [board, query, unreadOf],
   );
 
-  /** A card dropped on another column: new task, or a confirmed status change. */
   const schedule = (truck: BoardTruck, on: boolean) =>
     setScheduled.mutateAsync({ truckId: truck.id, date: board!.now.slice(0, 10), scheduled: on });
 
+  /** Mark under repair or back in work; a truck on a trip stays in its column. */
+  const markRepair = (truck: BoardTruck, repair: boolean) =>
+    setRepair.mutate(
+      { truckId: truck.id, repair },
+      {
+        onSuccess: () => {
+          if (repair && truck.trip) toast.info(t("move.repairKept", { plate: truck.plate }));
+        },
+        onError: () => toast.error(t("move.repairFailed")),
+      },
+    );
+
+  const saveOrder = (column: BoardColumn, truckIds: string[]) =>
+    setCardOrder.mutate({ column, truckIds }, { onError: () => toast.error(t("order.failed")) });
+
+  /** A card dropped above / below another one of its column: my own order. */
+  function reorder(truck: BoardTruck, ref: string, side: "before" | "after") {
+    const col = displayColumn(truck);
+    // The whole column, not only what the search shows.
+    const ids = placeCard(groupBoard(board?.trucks ?? [], "", unreadOf)[col], col, truck.id, ref, side);
+    if (ids.length > 0) saveOrder(col, ids);
+  }
+
+  /** A card dropped on a manager: the truck and its open trips go to them. */
+  async function handOver(truck: BoardTruck, managerId: string, name: string) {
+    const ok = await confirm({
+      title: t("handover.title", { plate: truck.plate }),
+      description: t("handover.desc", { name }),
+      confirmText: t("handover.confirm"),
+    });
+    if (!ok) return;
+    updateTruck.mutate(
+      { id: truck.id, data: { managerId } },
+      { onError: () => toast.error(t("handover.failed")) },
+    );
+  }
+
+  /** A card dropped on another column: a mark, a new task, or a confirmed status change. */
   async function drop(truck: BoardTruck, to: BoardColumn) {
     const move = boardMove(truck, to);
     if (!move) return;
@@ -130,6 +247,11 @@ export default function PlannerPage() {
       } catch {
         toast.error(t("move.scheduleFailed"));
       }
+      return;
+    }
+    if (move.kind === "repair" || move.kind === "repaired") {
+      if (move.kind === "repaired" && move.unschedule) void schedule(truck, false).catch(() => undefined);
+      markRepair(truck, move.kind === "repair");
       return;
     }
     if (move.kind === "newTask") {
@@ -171,30 +293,79 @@ export default function PlannerPage() {
       !!truck.trip && STATUS_ORDER.indexOf(status) < STATUS_ORDER.indexOf(truck.trip.status),
     );
 
-  // Drag a card to another column, or onto another truck to move its trip
-  // there (pointer-based; see useBoardDrag).
-  const truckById = (id: string) => board?.trucks.find((x) => x.id === id) ?? null;
-  const { dragged, overCol, onPointerDown } = useBoardDrag<BoardTruck, DropTarget>({
-    canDrop: (truck, target) => {
-      if (target.startsWith("truck:")) {
-        const to = truckById(target.slice(6));
-        return !!truck.trip && !!to && to.id !== truck.id && !!to.driver;
-      }
-      return !!boardMove(truck, target as BoardColumn);
-    },
+  const trucks = board?.trucks;
+  const { dragged, over, onPointerDown } = useBoardDrag<BoardTruck, DropTarget>({
+    targetAt: useCallback(
+      (truck, under, y) => dropTargetAt(truck, trucks ?? [], under, y),
+      [trucks],
+    ),
     onDrop: (truck, target) => {
-      if (target.startsWith("truck:")) {
-        const to = truckById(target.slice(6));
-        if (to) setReassign({ from: truck, to });
-        return;
+      const [kind, id] = target.split(":");
+      if (!id) return void drop(truck, target as BoardColumn);
+      if (kind === "before" || kind === "after") return reorder(truck, id, kind);
+      if (kind === "manager") {
+        const manager = managers?.find((m) => m.id === id);
+        return void handOver(truck, id, manager ? fullName(manager) : "");
       }
-      void drop(truck, target as BoardColumn);
+      const to = trucks?.find((x) => x.id === id);
+      if (to && truck.trip) setReassign({ trip: truck.trip, from: truck, to });
     },
   });
 
-  function open(truck: BoardTruck, tab: PlannerTab = "chat", date?: string) {
+  function open(truck: BoardTruck, tab: PlannerTab = "chat", date?: string, tripId?: string) {
     if (isMobile) router.push(`/trucks/${truck.id}`);
-    else setPanel({ truckId: truck.id, tab, date });
+    else setPanel({ truckId: truck.id, tab, date, tripId });
+  }
+
+  /** A trip dragged to other dates: ask, move, and write to the driver. */
+  async function shiftDates(trip: CalendarTrip, moved: CalendarTrip, days: number) {
+    const day = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}`;
+    const typeLabel = (type: StopType) => tStop(type);
+    const changes = moved.stops.flatMap((s, i) => {
+      const old = trip.stops[i].windowDate;
+      return old && s.windowDate && s.windowDate !== old
+        ? [`${stopLabel(s, typeLabel)}: ${day(old)} → ${day(s.windowDate)}`]
+        : [];
+    });
+    const ok = await confirm({
+      title: t("shift.title"),
+      description: [trip.title, ...changes, "", t("shift.note")].join("\n"),
+      confirmText: t("shift.confirm"),
+    });
+    if (!ok) return;
+    shiftTripDates.mutate(
+      { tripId: trip.id, days },
+      {
+        onSuccess: (res) => {
+          // Like a day plan: the trip chat if I run the trip, otherwise a direct message.
+          enqueueMessage({
+            ...(res.managerId === me?.id
+              ? { kind: "trip", scopeId: res.id }
+              : { kind: "dm", scopeId: res.driverId }),
+            content: composeShiftMessage(res, t("shift.message"), typeLabel),
+          });
+          toast.success(t("shift.done"));
+        },
+        onError: () => toast.error(t("shift.failed")),
+      },
+    );
+  }
+
+  async function removeDraft(truck: BoardTruck, date: string) {
+    const ok = await confirm({
+      title: t("dayPlan.deleteTitle"),
+      description: `${truck.plate} · ${date.slice(8)}.${date.slice(5, 7)}`,
+      confirmText: tActions("delete"),
+      destructive: true,
+    });
+    if (!ok) return;
+    deleteDraft.mutate(
+      { truckId: truck.id, date },
+      {
+        onSuccess: () => toast.success(t("dayPlan.deleted")),
+        onError: () => toast.error(t("dayPlan.deleteFailed")),
+      },
+    );
   }
 
   const calendarTrucks = useMemo(
@@ -204,7 +375,14 @@ export default function PlannerPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3 shrink-0">
+      <div className="relative flex flex-wrap items-center gap-3 border-b px-4 py-3 shrink-0">
+        {canHandOver && dragged && (
+          <ManagerStrip
+            managers={managers ?? []}
+            currentManagerId={dragged.manager?.id}
+            overId={over?.startsWith("manager:") ? over.slice("manager:".length) : null}
+          />
+        )}
         {/* The sidebar already names the page: the title is for screen readers only. */}
         <h1 className="sr-only">{t("title")}</h1>
         <div role="group" aria-label={t("view.label")} className="flex rounded-lg border bg-muted p-0.5">
@@ -267,14 +445,19 @@ export default function PlannerPage() {
         <CalendarView
           trucks={calendarTrucks}
           scope={scope}
+          now={board!.now}
           today={board!.now.slice(0, 10)}
           canPlan={canPlan}
           onOpenPlan={(truck, date) => open(truck, "plan", date)}
-          onOpenTask={(truck) => open(truck, "task")}
+          onOpenTask={(truck, tripId) => open(truck, "task", undefined, tripId)}
+          onOpenMemo={(truck) => open(truck, "plan")}
+          onShift={shiftDates}
+          onDeleteDraft={removeDraft}
+          onReassign={(trip, from, to) => setReassign({ trip, from, to })}
         />
       ) : (
-        <div className="flex-1 overflow-auto p-4">
-          <div className="grid min-h-full min-w-[900px] grid-cols-5 gap-3">
+        <div className="flex-1 overflow-auto p-4" data-board-scroll>
+          <div className="grid min-h-full min-w-[1000px] grid-cols-5 gap-3">
             {BOARD_COLUMNS.map((col) => (
               <section
                 key={col}
@@ -284,7 +467,7 @@ export default function PlannerPage() {
                   "flex min-h-24 flex-col gap-2.5 self-stretch rounded-xl p-2.5 transition-colors",
                   COLUMN_BG[col],
                   dragged && boardMove(dragged, col) && "ring-1 ring-dashed ring-primary/40",
-                  overCol === col && "bg-primary/10 ring-2 ring-primary/60",
+                  over === col && "bg-primary/10 ring-2 ring-primary/60",
                 )}
               >
                 <h2 className="flex items-center gap-2 px-1 text-sm font-semibold">
@@ -293,26 +476,48 @@ export default function PlannerPage() {
                   <span className="rounded-full bg-background px-2 text-xs font-normal text-muted-foreground">
                     {columns[col].length}
                   </span>
+                  {hasOwnOrder(columns[col], col) && (
+                    <button
+                      type="button"
+                      onClick={() => saveOrder(col, [])}
+                      title={t("order.reset")}
+                      aria-label={t("order.reset")}
+                      className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                    >
+                      <ListRestart className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </h2>
                 {columns[col].length === 0 ? (
                   <p className="px-1 py-3 text-xs text-muted-foreground">{t("emptyColumn")}</p>
                 ) : (
                   columns[col].map((truck) => (
-                    <TruckCard
-                      accent={COLUMN_DOT[col]}
-                      key={truck.id}
-                      truck={truck}
-                      now={board!.now}
-                      unread={unreadOf(truck)}
-                      selected={truck.id === panel?.truckId || truck.id === openId}
-                      dragging={dragged?.id === truck.id}
-                      dropTarget={overCol === `truck:${truck.id}`}
-                      onOpen={() => open(truck)}
-                      onNewTask={!truck.trip ? () => setTaskFor(truck) : undefined}
-                      onDayPlan={canPlan(truck) ? () => open(truck, "plan") : undefined}
-                      onPointerDown={(e) => onPointerDown(truck, e)}
-                      onStatus={(status) => pickStatus(truck, status)}
-                    />
+                    <div key={truck.id} className="relative">
+                      {(over === `before:${truck.id}` || over === `after:${truck.id}`) && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute inset-x-0 h-1 rounded-full bg-primary",
+                            over === `before:${truck.id}` ? "-top-[7px]" : "-bottom-[7px]",
+                          )}
+                        />
+                      )}
+                      <TruckCard
+                        accent={COLUMN_DOT[col]}
+                        truck={truck}
+                        now={board!.now}
+                        unread={unreadOf(truck)}
+                        selected={truck.id === panel?.truckId || truck.id === openId}
+                        dragging={dragged?.id === truck.id}
+                        dropTarget={over === `truck:${truck.id}`}
+                        onOpen={() => open(truck)}
+                        onNewTask={!truck.trip ? () => setTaskFor(truck) : undefined}
+                        onDayPlan={canPlan(truck) ? () => open(truck, "plan") : undefined}
+                        onPointerDown={(e) => onPointerDown(truck, e)}
+                        onStatus={(status) => pickStatus(truck, status)}
+                        onRepair={(on) => markRepair(truck, on)}
+                      />
+                    </div>
                   ))
                 )}
               </section>
@@ -321,12 +526,12 @@ export default function PlannerPage() {
         </div>
       )}
 
-      {reassign?.from.trip && (
+      {reassign && (
         <ReassignTruckDialog
-          key={`${reassign.from.id}:${reassign.to.id}`}
+          key={`${reassign.trip.id}:${reassign.to.id}`}
           trip={{
-            id: reassign.from.trip.id,
-            title: reassign.from.trip.title,
+            id: reassign.trip.id,
+            title: reassign.trip.title,
             truck: { id: reassign.from.id, plate: reassign.from.plate },
           }}
           initialTarget={{ id: reassign.to.id, plate: reassign.to.plate }}
@@ -352,10 +557,11 @@ export default function PlannerPage() {
           <SheetTitle className="sr-only">{t("truckPanel")}</SheetTitle>
           {panelTruck && board && (
             <PlannerPanel
-              key={`${panelTruck.id}:${panel!.tab}:${panel!.date ?? ""}`}
+              key={`${panelTruck.id}:${panel!.tab}:${panel!.date ?? ""}:${panel!.tripId ?? ""}`}
               truck={panelTruck}
               today={board.now.slice(0, 10)}
               date={panel!.date}
+              tripId={panel!.tripId}
               initialTab={panel!.tab}
               onNewTask={() => setTaskFor(panelTruck)}
               onOpenTruck={() => {

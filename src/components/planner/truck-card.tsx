@@ -2,24 +2,26 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { format, parseISO } from "date-fns";
-import { CalendarCheck, CalendarClock, Check, ChevronDown, FileText, MessageSquare, Mic, Plus } from "lucide-react";
+import { CalendarCheck, CalendarClock, Check, ChevronDown, FileText, MessageSquare, Mic, Plus, Square, SquareCheck } from "lucide-react";
 import type { PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import { fullName } from "@/lib/format";
 import { dateFnsLocale } from "@/lib/date-fns-locale";
 import { REPAIR_BADGE_CLASS, TRIP_STATUS_CLASS } from "@/lib/status-tone";
-import { REPAIR_ROW_CLASS } from "@/components/truck-status-badge";
+import { REPAIR_ROW_CLASS, RepairIcon } from "@/components/truck-status-badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { TripStatus } from "@/hooks/use-trips";
 import { LicensePlate } from "@/components/license-plate";
 import { OnlineDot } from "@/components/online-dot";
-import { relativeDay, windowText, type BoardStop, type BoardTruck } from "@/lib/planner";
+import { IdleBadge } from "@/components/planner/idle-badge";
+import { idleHours, relativeDay, windowText, type BoardStop, type BoardTruck } from "@/lib/planner";
 import { hasStopName, stopLabel, stopTextClass } from "@/lib/stop-types";
 
 /** "сьогодні 08:00–10:00", "пт 20.12 08:00" … for a stop's window. */
@@ -49,9 +51,6 @@ function StopLine({ stop, now }: { stop: BoardStop; now: string }) {
   );
 }
 
-/** A free truck standing this long (hours since its last delivery) is highlighted. */
-const IDLE_HOURS = 2;
-
 /** The statuses a dispatcher can pick from the card badge, in trip order. */
 const TRIP_FLOW: TripStatus[] = ["ASSIGNED", "ACCEPTED", "ON_WAY", "ON_SITE", "LOADED", "DELIVERED"];
 
@@ -68,6 +67,7 @@ export function TruckCard({
   onDayPlan,
   onPointerDown,
   onStatus,
+  onRepair,
 }: {
   /** Background class of the column's colour, for the stripe on the left. */
   accent?: string;
@@ -83,10 +83,12 @@ export function TruckCard({
   onNewTask?: () => void;
   /** Open the day plan (parking, pause, arrival…); without a driver it is only saved. */
   onDayPlan?: () => void;
-  /** Starts a drag to another column (pointer-based, see useBoardDrag). */
+  /** Starts a drag (pointer-based, see useBoardDrag). */
   onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
   /** Pick the trip's status from the badge (the page confirms it). */
   onStatus?: (status: TripStatus) => void;
+  /** Mark under repair / back in work, in the same menu. */
+  onRepair?: (on: boolean) => void;
 }) {
   const t = useTranslations("planner");
   const tStatus = useTranslations("common.tripStatus");
@@ -101,11 +103,7 @@ export function TruckCard({
       : format(parseISO(msg.createdAt), "dd.MM", { locale })
     : "";
   // Free and idle for 2 h or more (not in repair): the card asks for attention.
-  const idleHours =
-    !truck.trip && !truck.repair && truck.lastDelivery
-      ? Math.floor((parseISO(now.replace(" ", "T")).getTime() - parseISO(truck.lastDelivery.at).getTime()) / 3_600_000)
-      : 0;
-  const idle = idleHours >= IDLE_HOURS;
+  const idle = idleHours(truck, now) !== null;
   const idleRepair = truck.repair && !truck.trip;
   const MsgIcon = msg?.kind === "voice" ? Mic : msg?.kind === "file" ? FileText : MessageSquare;
 
@@ -171,6 +169,19 @@ export function TruckCard({
                   {s === status && <Check className="ml-auto h-3.5 w-3.5" aria-hidden="true" />}
                 </DropdownMenuItem>
               ))}
+              {onRepair && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() => onRepair(!truck.repair)}
+                    className="text-red-600 focus:text-red-700 dark:text-red-400"
+                  >
+                    <RepairIcon className="h-4 w-4" />
+                    {tTruck("REPAIR")}
+                    {truck.repair ? <SquareCheck className="ml-auto h-4 w-4" /> : <Square className="ml-auto h-4 w-4" />}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
@@ -234,11 +245,7 @@ export function TruckCard({
               {tTruck("REPAIR")}
             </span>
           )}
-          {idle && (
-            <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
-              {idleHours >= 48 ? t("idleForDays", { days: Math.floor(idleHours / 24) }) : t("idleFor", { hours: idleHours })}
-            </span>
-          )}
+          <IdleBadge truck={truck} now={now} />
           {truck.trip?.late && (
             <span className="rounded-md bg-red-500/12 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-400">
               {t("late")}

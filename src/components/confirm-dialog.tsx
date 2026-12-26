@@ -77,7 +77,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           <AlertDialogHeader>
             <AlertDialogTitle>{options?.title}</AlertDialogTitle>
             {options?.description && (
-              <AlertDialogDescription>
+              <AlertDialogDescription className="whitespace-pre-line">
                 {options.description}
               </AlertDialogDescription>
             )}

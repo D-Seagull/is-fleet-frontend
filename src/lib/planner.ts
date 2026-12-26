@@ -9,16 +9,19 @@ export type StatusColumn = "FREE" | "LOADING" | "UNLOADING";
 /**
  * Board columns. SCHEDULED ("Запланована") is not a trip status: the truck
  * has its instructions and needs no attention — it lands there when its day
- * plan goes out, or by hand.
+ * plan goes out, or by hand. REPAIR isn't one either: trucks under repair
+ * with no trip; one with an open trip stays with the trip, marked red.
  */
-export type BoardColumn = StatusColumn | "SCHEDULED";
+export type BoardColumn = StatusColumn | "SCHEDULED" | "REPAIR";
 
-/** Left to right: free, loading side (incl. trips not started yet), unloading, then planned. */
-export const BOARD_COLUMNS: BoardColumn[] = ["FREE", "LOADING", "UNLOADING", "SCHEDULED"];
+/** Left to right: free, loading side (incl. trips not started yet), unloading, planned, repair. */
+export const BOARD_COLUMNS: BoardColumn[] = ["FREE", "LOADING", "UNLOADING", "SCHEDULED", "REPAIR"];
 
-/** The column a card is shown in. */
-export const displayColumn = (t: Pick<BoardTruck, "column" | "scheduled">): BoardColumn =>
-  t.scheduled ? "SCHEDULED" : t.column;
+type Placed = Pick<BoardTruck, "column" | "scheduled" | "repair">;
+
+/** The column a card is shown in (status column FREE = no open trip). */
+export const displayColumn = (t: Placed): BoardColumn =>
+  t.repair && t.column === "FREE" ? "REPAIR" : t.scheduled ? "SCHEDULED" : t.column;
 
 export type BoardScope = "my" | "all";
 
@@ -52,6 +55,10 @@ export interface BoardTruck {
   column: StatusColumn;
   /** In "Запланована": its day plan went out, or a dispatcher put it there. */
   scheduled?: boolean;
+  /** Placed by hand by me; counts only while the card is in that column. */
+  pin?: { column: BoardColumn; position: number } | null;
+  /** My private note about the truck. */
+  memo?: string | null;
   manager: { id: string; firstName: string; lastName: string | null } | null;
   driver: {
     id: string;
@@ -90,6 +97,24 @@ export interface Board {
   trucks: BoardTruck[];
 }
 
+/** A free truck standing this long (hours since its last delivery) is highlighted. */
+const IDLE_HOURS = 2;
+
+/**
+ * Whole hours a truck has stood without a task since its last delivery, once
+ * it's long enough to point out; null = it isn't (busy, in repair, no trip
+ * yet). `now` = the board's wall clock.
+ */
+export function idleHours(
+  truck: Pick<BoardTruck, "trip" | "repair" | "lastDelivery">,
+  now: string,
+): number | null {
+  if (truck.trip || truck.repair || !truck.lastDelivery) return null;
+  const ms = Date.parse(now.replace(" ", "T")) - Date.parse(truck.lastDelivery.at);
+  const hours = Math.floor(ms / 3_600_000);
+  return hours >= IDLE_HOURS ? hours : null;
+}
+
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/\s+/g, "");
 
 /** Search by plate, driver, trip title or order number (spaces ignored). */
@@ -107,8 +132,8 @@ export function matchesBoardTruck(truck: BoardTruck, query: string): boolean {
 }
 
 /**
- * Trucks per column, filtered by the search. Inside a column: late ones
- * first, then those with unread messages, then by plate.
+ * Trucks per column, filtered by the search. Inside a column: the cards I
+ * placed by hand, in my order; below them late ones first, then those with unread messages, then by plate.
  */
 export function groupBoard(
   trucks: BoardTruck[],
@@ -120,6 +145,7 @@ export function groupBoard(
     LOADING: [],
     UNLOADING: [],
     SCHEDULED: [],
+    REPAIR: [],
   };
   for (const t of trucks) {
     if (matchesBoardTruck(t, query)) out[displayColumn(t)].push(t);
@@ -127,12 +153,48 @@ export function groupBoard(
   for (const col of BOARD_COLUMNS) {
     out[col].sort(
       (a, b) =>
+        comparePins(a, b, col) ||
         Number(!!b.trip?.late) - Number(!!a.trip?.late) ||
         Number(unread(b) > 0) - Number(unread(a) > 0) ||
         a.plate.localeCompare(b.plate),
     );
   }
   return out;
+}
+
+const isPinned = (t: BoardTruck, col: BoardColumn) => t.pin?.column === col;
+
+/** Cards placed by hand first, in their order; 0 = decide by the rest. */
+function comparePins(a: BoardTruck, b: BoardTruck, col: BoardColumn): number {
+  const [pa, pb] = [isPinned(a, col), isPinned(b, col)];
+  if (pa && pb) return a.pin!.position - b.pin!.position;
+  return Number(pb) - Number(pa);
+}
+
+/** Whether the column holds cards placed by hand. */
+export const hasOwnOrder = (cards: BoardTruck[], col: BoardColumn) => cards.some((t) => isPinned(t, col));
+
+/**
+ * The hand-made order of a column after dropping card `id` before / after
+ * card `ref`. `cards` = the whole column (no search filter), top first. The
+ * result holds everything down to the lowest placed card: the ones above the
+ * dropped card must keep their places too. The rest stays automatic.
+ */
+export function placeCard(
+  cards: BoardTruck[],
+  col: BoardColumn,
+  id: string,
+  ref: string,
+  side: "before" | "after",
+): string[] {
+  const card = cards.find((t) => t.id === id);
+  const next = cards.filter((t) => t.id !== id);
+  const at = next.findIndex((t) => t.id === ref);
+  if (!card || at < 0) return [];
+  const index = side === "before" ? at : at + 1;
+  next.splice(index, 0, card);
+  const last = next.reduce((acc, t, i) => (t.id !== id && isPinned(t, col) ? i : acc), index);
+  return next.slice(0, Math.max(index, last) + 1).map((t) => t.id);
 }
 
 /**
@@ -176,6 +238,8 @@ export type BoardMove =
   | { kind: "newTask"; unschedule?: boolean }
   | { kind: "schedule" }
   | { kind: "unschedule" }
+  | { kind: "repair" }
+  | { kind: "repaired"; unschedule?: boolean }
   | null;
 
 type StatusMove = Extract<BoardMove, { kind: "status" | "newTask" }> | null;
@@ -210,12 +274,17 @@ function statusMove(from: StatusColumn, to: StatusColumn): StatusMove {
  * Dropping a card on a column. Into "Запланована": the truck is marked
  * planned (no status change). Out of it: back to its own status column just
  * takes the mark off; another status column also moves the trip.
+ * Into "Ремонт": the truck is marked under repair (with an open trip the card
+ * stays in the trip's column). Out of it only to Free: the repair is over.
  */
-export function boardMove(
-  truck: Pick<BoardTruck, "column" | "scheduled">,
-  to: BoardColumn,
-): BoardMove {
-  if (displayColumn(truck) === to) return null;
+export function boardMove(truck: Placed, to: BoardColumn): BoardMove {
+  const from = displayColumn(truck);
+  if (from === to) return null;
+  if (to === "REPAIR") return truck.repair ? null : { kind: "repair" };
+  if (from === "REPAIR") {
+    if (to !== "FREE") return null;
+    return truck.scheduled ? { kind: "repaired", unschedule: true } : { kind: "repaired" };
+  }
   if (to === "SCHEDULED") return { kind: "schedule" };
   if (!truck.scheduled) return statusMove(truck.column, to);
   if (to === truck.column) return { kind: "unschedule" };

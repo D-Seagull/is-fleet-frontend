@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
-import { BookmarkPlus, Check, ChevronDown, Loader2, MapPin, Send } from "lucide-react";
+import { BookmarkPlus, Check, ChevronDown, Loader2, MapPin, Send, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,11 +20,14 @@ import {
 import type { TripStop } from "@/hooks/use-trips";
 import {
   useDayPlan,
+  useDeleteDayPlanDraft,
   useMarkDayPlanSent,
   useSaveDayPlan,
   useSavedParkings,
   useSaveParking,
 } from "@/hooks/use-planner";
+import { useConfirm } from "@/components/confirm-dialog";
+import { TruckMemo } from "@/components/planner/truck-memo";
 import { useAuthStore } from "@/store/auth";
 import { enqueueMessage } from "@/lib/message-outbox";
 import { externalLinkClick } from "@/lib/open-external";
@@ -102,6 +105,7 @@ export function DayPlanTab({
 
   return (
     <div className="flex flex-col gap-4">
+      <TruckMemo truckId={truck.id} memo={truck.memo ?? ""} />
       <div className="flex gap-1.5" role="group" aria-label={t("date")}>
         {pills.map((d) => {
           const on = date === d;
@@ -163,6 +167,10 @@ function DayPlanForm({
   const saveParking = useSaveParking();
   const savePlan = useSaveDayPlan();
   const markSent = useMarkDayPlanSent();
+  const deleteDraft = useDeleteDayPlanDraft();
+  const confirm = useConfirm();
+  const tActions = useTranslations("common.actions");
+  const hasDraft = !!plan && !plan.sentAt && !isEmptyDraft(draftFromPlan(plan));
   const [busy, setBusy] = useState(false);
 
   const typeLabel = (type: TripStop["type"]) => tStop(type);
@@ -229,6 +237,27 @@ function DayPlanForm({
       toast.success(t("saved"));
     } catch {
       toast.error(t("failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeDraft() {
+    const ok = await confirm({
+      title: t("deleteTitle"),
+      description: `${truck.plate} · ${dayLabel}`,
+      confirmText: tActions("delete"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await deleteDraft.mutateAsync({ truckId: truck.id, date });
+      // The row itself may stay (a hand-made "Запланована" mark): clear the form.
+      setDraft(draftFromPlan(null));
+      toast.success(t("deleted"));
+    } catch {
+      toast.error(t("deleteFailed"));
     } finally {
       setBusy(false);
     }
@@ -518,6 +547,18 @@ function DayPlanForm({
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
             {t("sentAt", { time: format(parseISO(plan.sentAt), "dd.MM HH:mm") })}
           </span>
+        )}
+        {hasDraft && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            disabled={busy}
+            onClick={removeDraft}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            {t("deleteDraft")}
+          </Button>
         )}
         <Button type="button" variant="outline" className="ml-auto" disabled={busy} onClick={save}>
           {t("save")}

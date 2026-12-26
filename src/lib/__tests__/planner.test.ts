@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { TripStatus } from "@/hooks/use-trips";
 import {
   boardMove,
+  idleHours,
   columnForStatus,
   loadedAfter,
   flowSteps,
   groupBoard,
+  hasOwnOrder,
   matchesBoardTruck,
+  placeCard,
   relativeDay,
   windowText,
   type BoardTruck,
@@ -127,5 +130,75 @@ describe("planner board", () => {
     const back = flowSteps({ createdAt: "c", events: [ev("ON_WAY"), ev("LOADED"), ev("ACCEPTED", "9")] });
     expect(state(back)).toBe("dcaaaaaa");
     expect(back[4].at).toBeNull();
+  });
+});
+
+describe("repair column", () => {
+  it("holds trucks under repair with no trip; one on a trip stays with the trip", () => {
+    const cols = groupBoard(
+      [truck("a", { column: "FREE", repair: true, scheduled: true }), truck("b", { column: "LOADING", repair: true })],
+      "",
+    );
+    expect(cols.REPAIR.map((t) => t.id)).toEqual(["a"]);
+    expect(cols.LOADING.map((t) => t.id)).toEqual(["b"]);
+  });
+
+  it("marks on the way in, clears only towards Free", () => {
+    expect(boardMove({ column: "FREE" }, "REPAIR")).toEqual({ kind: "repair" });
+    expect(boardMove({ column: "LOADING" }, "REPAIR")).toEqual({ kind: "repair" });
+    expect(boardMove({ column: "LOADING", repair: true }, "REPAIR")).toBeNull();
+    const inRepair = { column: "FREE" as const, repair: true };
+    expect(boardMove(inRepair, "FREE")).toEqual({ kind: "repaired" });
+    expect(boardMove({ ...inRepair, scheduled: true }, "FREE")).toEqual({ kind: "repaired", unschedule: true });
+    expect(boardMove(inRepair, "LOADING")).toBeNull();
+    expect(boardMove(inRepair, "SCHEDULED")).toBeNull();
+  });
+});
+
+describe("my own card order", () => {
+  const pinned = (id: string, position: number, column: "FREE" | "LOADING" = "FREE") =>
+    truck(id, { column: "FREE", pin: { column, position } });
+  const ids = (list: { id: string }[]) => list.map((t) => t.id);
+
+  it("placed cards come first in my order, the rest stays automatic", () => {
+    const g = groupBoard([truck("a", { column: "FREE" }), pinned("c", 1), pinned("d", 0), truck("b", { column: "FREE" })], "");
+    expect(ids(g.FREE)).toEqual(["d", "c", "a", "b"]);
+    expect(hasOwnOrder(g.FREE, "FREE")).toBe(true);
+  });
+
+  it("a place in another column doesn't count", () => {
+    const g = groupBoard([truck("a", { column: "FREE" }), pinned("b", 0, "LOADING")], "");
+    expect(ids(g.FREE)).toEqual(["a", "b"]);
+    expect(hasOwnOrder(g.FREE, "FREE")).toBe(false);
+  });
+
+  it("dropping on top places only that card", () => {
+    const col = ["a", "b", "c"].map((id) => truck(id, { column: "FREE" }));
+    expect(placeCard(col, "FREE", "c", "a", "before")).toEqual(["c"]);
+  });
+
+  it("dropping lower keeps the cards above in place, and earlier placed ones", () => {
+    const col = ["a", "b", "c", "d"].map((id) => truck(id, { column: "FREE" }));
+    expect(placeCard(col, "FREE", "a", "b", "after")).toEqual(["b", "a"]);
+    const some = [pinned("a", 0), pinned("b", 1), truck("c", { column: "FREE" })];
+    expect(placeCard(some, "FREE", "c", "a", "before")).toEqual(["c", "a", "b"]);
+    expect(placeCard(some, "FREE", "a", "gone", "after")).toEqual([]);
+  });
+});
+
+
+describe("idleHours", () => {
+  const now = "2026-12-26 12:00";
+  const since = (local: string) => ({ address: null, at: new Date(local).toISOString() });
+
+  it("counts from the last delivery, from two hours on", () => {
+    expect(idleHours(truck("a", { lastDelivery: since("2026-12-26T10:01:00") }), now)).toBeNull();
+    expect(idleHours(truck("a", { lastDelivery: since("2026-12-26T10:00:00") }), now)).toBe(2);
+    expect(idleHours(truck("a", { lastDelivery: since("2026-12-23T11:00:00") }), now)).toBe(73);
+  });
+
+  it("is quiet for a truck in repair or with no trip behind it", () => {
+    expect(idleHours(truck("a", { repair: true, lastDelivery: since("2026-12-20T10:00:00") }), now)).toBeNull();
+    expect(idleHours(truck("a", { lastDelivery: null }), now)).toBeNull();
   });
 });

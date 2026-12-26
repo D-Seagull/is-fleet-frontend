@@ -3,10 +3,11 @@ import { useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useUnreadSummary } from "@/hooks/use-unread";
 import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
-import { columnForStatus, loadedAfter, type Board, type BoardScope } from "@/lib/planner";
+import { columnForStatus, loadedAfter, type Board, type BoardColumn, type BoardScope, type BoardTruck } from "@/lib/planner";
 import type { TripStatus } from "@/hooks/use-trips";
 import type { DayPlan, SavedParking } from "@/lib/day-plan";
 import type { CalendarData } from "@/lib/planner-calendar";
+import type { ShiftedTrip } from "@/lib/shift-trip";
 
 /**
  * Under the "trucks" key on purpose: the app-wide syncs already invalidate
@@ -148,6 +149,50 @@ export function useSaveDayPlan() {
   });
 }
 
+/** Throw away a day's unsent plan. */
+export function useDeleteDayPlanDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { truckId: string; date: string }) =>
+      api.delete("/planner/day-plan", { params: { truckId: p.truckId, date: p.date } }),
+    onSuccess: (_res, p) => {
+      queryClient.setQueryData(["day-plan", p.truckId, p.date], null);
+      // Gone from the calendar at once, not after the refetch.
+      queryClient.setQueriesData<CalendarData>({ queryKey: ["trucks", "planner", "calendar"] }, (old) =>
+        old && { ...old, plans: old.plans.filter((x) => x.truckId !== p.truckId || x.date !== p.date) },
+      );
+    },
+    // Also when refused: it may have been sent meanwhile.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["trucks", "planner", "calendar"] }),
+  });
+}
+
+/** Move a trip's dates by whole days; the caller tells the driver. */
+export function useShiftTripDates() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { tripId: string; days: number }) =>
+      (await api.patch(`/trips/${p.tripId}/shift-dates`, { days: p.days })).data as ShiftedTrip,
+    onSuccess: (res) => {
+      // On its new dates at once, not after the refetch.
+      const moved = new Map(res.stops.map((s) => [s.id, s]));
+      queryClient.setQueriesData<CalendarData>({ queryKey: ["trucks", "planner", "calendar"] }, (old) =>
+        old && {
+          ...old,
+          trips: old.trips.map((x) =>
+            x.id === res.id ? { ...x, stops: x.stops.map((s) => ({ ...s, ...moved.get(s.id) })) } : x,
+          ),
+        },
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["trucks", "planner"] });
+      void queryClient.invalidateQueries({ queryKey: ["trips-by-truck"] });
+      void queryClient.invalidateQueries({ queryKey: ["trips"] });
+    },
+  });
+}
+
 export function useMarkDayPlanSent() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -177,6 +222,29 @@ export function useSavedParkings() {
     queryKey: ["saved-parkings"],
     queryFn: async () => (await api.get("/planner/parkings")).data,
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * My private note about a truck; empty text removes it. Saves run one after
+ * another, so an earlier text never lands over a later one.
+ */
+export function useSaveTruckMemo(truckId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: `truck-memo:${truckId}` },
+    mutationFn: (content: string) => api.put("/planner/truck-memo", { truckId, content }),
+    // At once: switching tabs mid-save must not bring the old text back.
+    onMutate: (content) => {
+      for (const scope of ["my", "all"] as const) {
+        queryClient.setQueryData<Board>(plannerBoardKey(scope), (old) =>
+          old && {
+            ...old,
+            trucks: old.trucks.map((x) => (x.id === truckId ? { ...x, memo: content.trim() ? content : null } : x)),
+          },
+        );
+      }
+    },
   });
 }
 
@@ -220,6 +288,58 @@ export function useSetScheduled(scope: BoardScope) {
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["trucks", "planner"] }),
   });
+}
+
+/**
+ * A change of the board that shows at once and comes back if the server says
+ * no; everything under ["trucks"] refetches after either way.
+ */
+function useBoardPatch<V>(
+  scope: BoardScope,
+  request: (vars: V) => Promise<unknown>,
+  patch: (truck: BoardTruck, vars: V) => BoardTruck,
+) {
+  const queryClient = useQueryClient();
+  const key = plannerBoardKey(scope);
+  return useMutation({
+    mutationFn: request,
+    onMutate: async (vars: V) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const prev = queryClient.getQueryData<Board>(key);
+      queryClient.setQueryData<Board>(key, (old) => old && { ...old, trucks: old.trucks.map((t) => patch(t, vars)) });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(key, ctx.prev);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["trucks"] });
+      void queryClient.invalidateQueries({ queryKey: ["trucks-my"] });
+    },
+  });
+}
+
+/** My own order of a column's cards, top first; an empty list = automatic again. */
+export function useSetCardOrder(scope: BoardScope) {
+  return useBoardPatch(
+    scope,
+    (p: { column: BoardColumn; truckIds: string[] }) => api.put("/planner/card-order", p),
+    (truck, { column, truckIds }) => {
+      const position = truckIds.indexOf(truck.id);
+      if (position >= 0) return { ...truck, pin: { column, position } };
+      return truckIds.length === 0 && truck.pin?.column === column ? { ...truck, pin: null } : truck;
+    },
+  );
+}
+
+/** Mark a truck under repair / back in work (Truck.status, trips untouched). */
+export function useSetRepair(scope: BoardScope) {
+  return useBoardPatch(
+    scope,
+    (p: { truckId: string; repair: boolean }) =>
+      api.patch(`/trucks/${p.truckId}`, { status: p.repair ? "REPAIR" : "AVAILABLE" }),
+    (truck, { truckId, repair }) => (truck.id === truckId ? { ...truck, repair } : truck),
+  );
 }
 
 export interface TripHistory {

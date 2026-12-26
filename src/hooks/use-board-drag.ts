@@ -1,31 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 
+/** Autoscroll: this close to the board's top / bottom edge (px), this fast (px per frame). */
+const SCROLL_EDGE = 56;
+const SCROLL_STEP = 12;
+
 /**
- * Drag a board card to another column with pointer events — not the HTML5
+ * Drag a board card with pointer events — not the HTML5
  * drag and drop, which browsers won't start from a button, WebViews handle
  * their own way, and which never fires from a touchpad "tap-drag" in some
- * setups. A copy of the card follows the pointer; targets are found under
- * the pointer: another card (`data-board-truck` → "truck:<id>") before the
- * column it sits in (`data-board-column`).
+ * setups. A copy of the card follows the pointer; `targetAt` says what the
+ * element under it means for the dragged card. Near the top / bottom edge
+ * the board (`data-board-scroll`) scrolls by itself.
  *
  * Mouse and pen only: on touch the board scrolls instead.
  */
 export function useBoardDrag<T, C extends string>({
-  canDrop,
+  targetAt,
   onDrop,
+  ghostWidth,
 }: {
-  /** Whether `item` may land in column `col` (others don't light up). */
-  canDrop: (item: T, col: C) => boolean;
-  onDrop: (item: T, col: C) => void;
+  /** Where `item` would land on the element under the pointer; null = nowhere. */
+  targetAt: (item: T, under: Element, y: number, x: number) => C | null;
+  onDrop: (item: T, target: C) => void;
+  /** Cap the copy's width (a long bar), keeping it next to the pointer. */
+  ghostWidth?: number;
 }) {
   const [dragged, setDragged] = useState<T | null>(null);
-  const [overCol, setOverCol] = useState<C | null>(null);
+  const [over, setOver] = useState<C | null>(null);
   // Latest callbacks for the window listeners.
-  const handlers = useRef({ canDrop, onDrop });
+  const handlers = useRef({ targetAt, onDrop });
   useEffect(() => {
-    handlers.current = { canDrop, onDrop };
-  }, [canDrop, onDrop]);
+    handlers.current = { targetAt, onDrop };
+  }, [targetAt, onDrop]);
   const cleanup = useRef<(() => void) | null>(null);
 
   useEffect(() => () => cleanup.current?.(), []);
@@ -42,37 +49,61 @@ export function useBoardDrag<T, C extends string>({
     let ghost: HTMLElement | null = null;
     let offsetX = 0;
     let offsetY = 0;
-    let over: C | null = null;
+    let current: C | null = null;
+    let x = startX;
+    let y = startY;
+    let frame = 0;
+    const scroller = card.closest<HTMLElement>("[data-board-scroll]");
 
-    const columnAt = (x: number, y: number): C | null => {
-      const under = document.elementFromPoint(x, y);
-      const cardId = under?.closest<HTMLElement>("[data-board-truck]")?.dataset.boardTruck;
-      const onCard = cardId ? (`truck:${cardId}` as C) : null;
-      if (onCard && handlers.current.canDrop(item, onCard)) return onCard;
-      const el = under?.closest<HTMLElement>("[data-board-column]");
-      const col = (el?.dataset.boardColumn ?? null) as C | null;
-      return col && handlers.current.canDrop(item, col) ? col : null;
+    const find = (): C | null => {
+      // Through an open tooltip: it must not hide the place under it.
+      const under = document
+        .elementsFromPoint(x, y)
+        .find((el) => !el.closest("[data-radix-popper-content-wrapper]"));
+      return under ? handlers.current.targetAt(item, under, y, x) : null;
+    };
+    const refresh = () => {
+      const next = find();
+      if (next === current) return;
+      current = next;
+      setOver(next);
+    };
+    const autoscroll = () => {
+      frame = requestAnimationFrame(autoscroll);
+      if (!scroller) return;
+      const { top, bottom } = scroller.getBoundingClientRect();
+      const step =
+        y >= top && y < top + SCROLL_EDGE ? -SCROLL_STEP : y > bottom - SCROLL_EDGE ? SCROLL_STEP : 0;
+      if (!step) return;
+      const before = scroller.scrollTop;
+      scroller.scrollTop += step;
+      if (scroller.scrollTop !== before) refresh();
     };
 
     const begin = () => {
       const rect = card.getBoundingClientRect();
-      offsetX = startX - rect.left;
+      const width = Math.min(rect.width, ghostWidth ?? Infinity);
+      offsetX = width < rect.width ? 16 : startX - rect.left;
       offsetY = startY - rect.top;
       ghost = card.cloneNode(true) as HTMLElement;
       Object.assign(ghost.style, {
         position: "fixed",
         left: "0px",
         top: "0px",
-        width: `${rect.width}px`,
+        width: `${width}px`,
         pointerEvents: "none",
         zIndex: "60",
         opacity: "0.92",
-        transform: `translate(${rect.left}px, ${rect.top}px) rotate(2deg)`,
+        transform: `translate(${startX - offsetX}px, ${rect.top}px) rotate(2deg)`,
         boxShadow: "0 12px 28px rgba(0,0,0,0.18)",
       });
+      // Sticky parts would slide inside the small copy.
+      ghost.querySelectorAll<HTMLElement>(".sticky").forEach((el) => (el.style.position = "static"));
+      if (ghostWidth) ghost.style.backdropFilter = "blur(8px)";
       document.body.appendChild(ghost);
       document.body.style.userSelect = "none";
       document.body.style.cursor = "grabbing";
+      frame = requestAnimationFrame(autoscroll);
       setDragged(item);
     };
 
@@ -81,17 +112,24 @@ export function useBoardDrag<T, C extends string>({
         if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
         begin();
       }
-      ghost!.style.transform = `translate(${ev.clientX - offsetX}px, ${ev.clientY - offsetY}px) rotate(2deg)`;
-      const col = columnAt(ev.clientX, ev.clientY);
-      if (col !== over) {
-        over = col;
-        setOverCol(col);
-      }
+      x = ev.clientX;
+      y = ev.clientY;
+      // Over the managers the copy shrinks below the pointer: it would hide the names.
+      const small = !!document.elementFromPoint(x, y)?.closest("[data-board-strip]");
+      ghost!.style.transformOrigin = small ? "0 0" : "";
+      ghost!.style.transform = small
+        ? `translate(${x + 12}px, ${y + 20}px) scale(0.5)`
+        : `translate(${x - offsetX}px, ${y - offsetY}px) rotate(2deg)`;
+      refresh();
     };
 
     const end = (ev: PointerEvent | null) => {
       const wasDragging = !!ghost;
-      const target = ev ? columnAt(ev.clientX, ev.clientY) : null;
+      if (ev) {
+        x = ev.clientX;
+        y = ev.clientY;
+      }
+      const target = ev && wasDragging ? find() : null;
       finish();
       if (!wasDragging) return;
       // The click that follows the drop must not open the card.
@@ -114,12 +152,13 @@ export function useBoardDrag<T, C extends string>({
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", key);
+      cancelAnimationFrame(frame);
       ghost?.remove();
       ghost = null;
       document.body.style.userSelect = "";
       document.body.style.cursor = "";
       setDragged(null);
-      setOverCol(null);
+      setOver(null);
       cleanup.current = null;
     };
     const cancel = () => finish();
@@ -129,7 +168,7 @@ export function useBoardDrag<T, C extends string>({
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", key);
     cleanup.current = finish;
-  }, []);
+  }, [ghostWidth]);
 
-  return { dragged, overCol, onPointerDown };
+  return { dragged, over, onPointerDown };
 }
