@@ -152,7 +152,7 @@ export function DayPlanTab({
 /** Saved parkings drawn in the menu at once; the search finds the rest. */
 const SAVED_SHOWN = 50;
 
-/** One parking option: name, coordinates, guarded; picked from the saved ones or typed. */
+/** One parking option: name and coordinates; picked from the saved ones or typed. */
 function ParkingFields({
   value,
   number,
@@ -182,8 +182,7 @@ function ParkingFields({
     !!name &&
     (!saved ||
       (saved.coords ?? "") !== coords ||
-      (saved.address ?? "") !== address ||
-      saved.guarded !== value.guarded);
+      (saved.address ?? "") !== address);
   const map = coords || name ? mapsUrl(coords || name) : null;
 
   return (
@@ -231,11 +230,7 @@ function ParkingFields({
                     className="flex w-full flex-col items-start rounded-sm px-2 py-1.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   >
                     <span className="text-sm break-words">{p.name}</span>
-                    {(p.coords || p.guarded) && (
-                      <span className="text-xs text-muted-foreground">
-                        {[p.coords, p.guarded ? t("guarded") : null].filter(Boolean).join(" · ")}
-                      </span>
-                    )}
+                    {p.coords && <span className="text-xs text-muted-foreground">{p.coords}</span>}
                   </button>
                 ))}
                 {parkings.length > 0 && matches.length === 0 && (
@@ -312,10 +307,6 @@ function ParkingFields({
           </Button>
         )}
       </div>
-      <label className="flex w-fit items-center gap-2 text-sm">
-        <Checkbox checked={value.guarded} onCheckedChange={(v) => onChange({ guarded: v === true })} />
-        {t("guarded")}
-      </label>
     </div>
   );
 }

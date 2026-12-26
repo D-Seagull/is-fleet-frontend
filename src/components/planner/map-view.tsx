@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { AddressSearch } from "@/components/planner/address-search";
+import { RouteMark } from "@/components/planner/calendar-parts";
 import { NEW_VIA, ParkingMapBody, RouteStatus } from "@/components/planner/parking-map-body";
 import { ACTIVE_STATUSES } from "@/components/truck-detail-panel/constants";
 import { TruckPositionBar } from "@/components/planner/truck-position-bar";
@@ -291,16 +292,11 @@ function RoutePoints({
                 dragged !== null && over === i && dragged !== i && "bg-accent",
               )}
             >
-              <span
-                className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white",
-                  !r.stop && "border-4 border-blue-700 bg-white",
-                )}
-                style={r.stop ? { backgroundColor: r.stop.color } : undefined}
-                aria-hidden="true"
-              >
-                {rowId === HERE ? <Truck className="size-3.5" /> : r.stop?.letter}
-              </span>
+              {r.stop ? (
+                <RouteMark mark={r.stop.mark} />
+              ) : (
+                <span aria-hidden="true" className="size-6 shrink-0 rounded-full border-4 border-blue-700 bg-white" />
+              )}
               <div className="min-w-0 flex-1 text-sm">
                 <p className="break-words">{labelOf(r)}</p>
                 {leg && (

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from "maplibre-gl";
+import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { createRoot } from "react-dom/client";
+import { RouteMark, type MapMark } from "@/components/planner/calendar-parts";
 import { drawSign, SIGN } from "@/components/planner/place-icon";
-import { CATEGORIES, HERE, type Category, type LatLng, type MapPlace, type Via } from "@/lib/road-places";
+import { CATEGORIES, type Category, type LatLng, type MapPlace, type Via } from "@/lib/road-places";
 import { useAuthStore } from "@/store/auth";
 
 /** Free OpenStreetMap tiles; another provider's style goes in the env variable. */
@@ -12,7 +14,7 @@ const CUSTOM_STYLE = process.env.NEXT_PUBLIC_MAP_STYLE_URL;
 const STYLE_URL = CUSTOM_STYLE || "https://tiles.openfreemap.org/styles/liberty";
 
 /** Our colours over the free style: calm land, white roads, yellow motorways. */
-const COLORS: [layer: RegExp, color: string][] = [
+const COLORS: [layer: RegExp, color: string | ExpressionSpecification][] = [
   [/^background$/, "#f3f4f2"],
   [/^landuse_residential$/, "#e9ebee"],
   [/^(park|landcover_grass|landuse_pitch|landuse_track|landuse_cemetery)$/, "#d3edd4"],
@@ -23,8 +25,12 @@ const COLORS: [layer: RegExp, color: string][] = [
   [/^aeroway_fill$/, "#e3e6ec"],
   [/^(road|bridge|tunnel)_motorway(_link)?_casing$/, "#ecb94f"],
   [/^(road|bridge|tunnel)_motorway(_link)?$/, "#ffd97d"],
+  // White, Britain's A1 and A14 were lost on the light land: the motorways
+  // there looked torn into pieces.
+  [/^(road|bridge|tunnel)_trunk_primary_casing$/, ["match", ["get", "class"], "trunk", "#e6c67c", "#d5dae2"]],
+  [/^(road|bridge|tunnel)_trunk_primary$/, ["match", ["get", "class"], "trunk", "#ffebb8", "#ffffff"]],
   [/^(road|bridge|tunnel)_.*casing$/, "#d5dae2"],
-  [/^(road|bridge|tunnel)_(link|secondary_tertiary|trunk_primary|minor|street|service_track)$/, "#ffffff"],
+  [/^(road|bridge|tunnel)_(link|secondary_tertiary|minor|street|service_track)$/, "#ffffff"],
   [/^building$/, "#e2e4e8"],
 ];
 /** Shops and relief colours only get in the way of the parkings. */
@@ -72,10 +78,8 @@ const padding = (m: MapLibreMap, listOpen: boolean) => {
 
 export interface MapStop {
   id: string;
-  /** One letter in the marker. */
-  letter: string;
+  mark: MapMark;
   label: string;
-  color: string;
   at: LatLng;
 }
 
@@ -139,10 +143,6 @@ const lineOf = (line: LatLng[]): GeoJSON.FeatureCollection => ({
 
 const setData = (map: MapLibreMap, id: string, data: GeoJSON.FeatureCollection) =>
   (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
-
-/** Lucide's "truck": the markers are plain DOM, not React. */
-const TRUCK_ICON =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
 
 /** The chosen parking: the same sign, bigger, drops onto the map. */
 function selectedPin(category: Category, confirmed: boolean): HTMLDivElement {
@@ -503,16 +503,18 @@ export default function ParkingMap({
     if (!map) return;
     const markers = stops.map((s) => {
       const el = document.createElement("div");
-      el.className =
-        "flex size-7 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md";
-      el.style.backgroundColor = s.color;
       el.style.pointerEvents = "none";
-      if (s.id === HERE) el.innerHTML = TRUCK_ICON;
-      else el.textContent = s.letter;
       el.title = s.label;
-      return new maplibregl.Marker({ element: el }).setLngLat([s.at[1], s.at[0]]).addTo(map);
+      const root = createRoot(el);
+      root.render(<RouteMark mark={s.mark} className="size-7 border-2 border-white shadow-md" />);
+      const marker = new maplibregl.Marker({ element: el }).setLngLat([s.at[1], s.at[0]]).addTo(map);
+      return () => {
+        marker.remove();
+        // React doesn't let a root go while it is drawing the page itself.
+        setTimeout(() => root.unmount());
+      };
     });
-    return () => markers.forEach((x) => x.remove());
+    return () => markers.forEach((remove) => remove());
   }, [map, stops]);
 
   // Picked in the list: bring it into view.

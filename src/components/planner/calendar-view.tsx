@@ -679,7 +679,7 @@ function TruckRow({
             truckCol={truckCol}
             span={span}
             dim={dim(bar.trip.id)}
-            onFocus={() => setFocus(bar.trip.id)}
+            onHover={(on) => setFocus(on ? bar.trip.id : null)}
             onOpen={() => onOpenTask(bar.trip.id)}
             dragging={draggedId === bar.trip.id && !previewing}
             onDrag={bar.trip.status === "DELIVERED" ? undefined : (e) => onTripDrag(bar.trip, e)}
@@ -715,7 +715,7 @@ function TripHeader({
   truckCol,
   span,
   dim,
-  onFocus,
+  onHover,
   onOpen,
   dragging,
   onDrag,
@@ -728,7 +728,8 @@ function TripHeader({
   truckCol: number;
   span: number;
   dim: string | false;
-  onFocus: () => void;
+  /** The pointer came or went. Not keyboard focus: that stays on a trip after its window closes. */
+  onHover: (on: boolean) => void;
   onOpen: () => void;
   dragging: boolean;
   /** Starts a drag to another truck or date; none = a finished trip stays where it was. */
@@ -750,8 +751,8 @@ function TripHeader({
           onDrag(e);
         })
       }
-      onMouseEnter={onFocus}
-      onFocus={onFocus}
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
       title={`${bar.trip.title}${bar.trip.orderNumber ? ` · № ${bar.trip.orderNumber}` : ""} · ${tStatus(bar.trip.status)}`}
       className={cn(
         TONES[bar.tone],
@@ -834,6 +835,7 @@ function DayCell({
         }
       }}
       onMouseEnter={() => onFocus(cell.bar?.trip.id ?? null)}
+      onMouseLeave={() => onFocus(null)}
       className={cn(
         "relative isolate flex min-h-16 min-w-0 flex-col gap-0.5 border-r border-b p-1 transition-opacity last:border-r-0",
         canPlan && "cursor-pointer hover:bg-accent/40",

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { markOf } from "@/components/planner/calendar-parts";
 import type { MapStop } from "@/components/planner/parking-map";
 import type { TripStop } from "@/hooks/use-trips";
 import { useTruckRoute } from "@/hooks/use-road-places";
@@ -25,13 +26,6 @@ import {
   type Vehicle,
   type Waypoint,
 } from "@/lib/road-places";
-
-const STOP_COLOR: Record<string, string> = {
-  LOADING: "#059669",
-  UNLOADING: "#dc2626",
-  PARKING: "#6366f1",
-  CROSSING: "#0284c7",
-};
 
 /** A stop of the route; `at` is null until somebody shows where it is. */
 export type RouteStop = Omit<MapStop, "at"> & { at: LatLng | null };
@@ -96,9 +90,8 @@ export function useTripRoute({
       .map((s): RouteStop & { type: string } => ({
         id: s.id,
         type: s.type,
-        letter: tStop(s.type).charAt(0),
+        mark: markOf(s),
         label: [stopLabel(s, tStop), s.address].filter(Boolean).join(" · "),
-        color: STOP_COLOR[s.type] ?? "#d97706",
         at: parseCoords(s.coords) ?? placed?.[s.id] ?? null,
       }))
       // A crossing without a place says nothing about the road.
@@ -106,7 +99,7 @@ export function useTripRoute({
     if (!hereAt) return { allStops, routeStops: allStops };
     // Stops behind the truck are not on its way any more.
     const from = allStops.findIndex((s) => s.id === nextId);
-    const here: RouteStop = { id: HERE, letter: "", label: t("truckNow"), color: "#101828", at: hereAt };
+    const here: RouteStop = { id: HERE, mark: "truck", label: t("truckNow"), at: hereAt };
     return { allStops, routeStops: [here, ...allStops.slice(Math.max(0, from))] };
   }, [ordered, placed, tStop, t, hereAt, nextId]);
 

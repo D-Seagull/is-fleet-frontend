@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { BadgeCheck, BookmarkPlus, Check, Copy, ExternalLink, Layers, List, Loader2, MapPin, MessageSquare, Pencil, Plus, Route, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -177,7 +176,6 @@ function SaveForm({
   const id = useId();
   const [name, setName] = useState(initial.name);
   const [category, setCategory] = useState(initial.category);
-  const [guarded, setGuarded] = useState(initial.guarded);
   const [note, setNote] = useState("");
   const save = useSavePlace();
 
@@ -189,7 +187,7 @@ function SaveForm({
         if (!position.trim() || save.isPending) return;
         const facts = category === "unknown" ? { kind: "PARKING" as const, fee: null } : FACTS[category];
         save.mutate(
-          { position: position.trim(), name: name.trim() || t("defaultName"), guarded, note, ...facts },
+          { position: position.trim(), name: name.trim() || t("defaultName"), guarded: initial.guarded, note, ...facts },
           {
             onSuccess: ({ created, parking }) => {
               if (created) toast.success(tPlan("parkingSaved"));
@@ -238,10 +236,6 @@ function SaveForm({
         onChange={(e) => setName(e.target.value)}
       />
       <FactsPicker value={category} onChange={setCategory} />
-      <label className="flex w-fit items-center gap-2 text-sm">
-        <Checkbox checked={guarded} onCheckedChange={(v) => setGuarded(v === true)} />
-        {tPlan("guarded")}
-      </label>
       <Textarea
         value={note}
         maxLength={NOTE_MAX}
@@ -463,7 +457,7 @@ export function ParkingMapBody({
   const pins = useMemo(() => {
     const at = parseCoords(adding);
     return at
-      ? [...mapStops, { id: NEW_PLACE, letter: "+", label: t("newPlace"), color: "#101828", at }]
+      ? [...mapStops, { id: NEW_PLACE, mark: "new" as const, label: t("newPlace"), at }]
       : mapStops;
   }, [mapStops, adding, t]);
 

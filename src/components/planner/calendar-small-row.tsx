@@ -119,7 +119,7 @@ export function SmallTruckRow({
             dim={dim(p.bar.trip.id)}
             dragging={draggedId === p.bar.trip.id && !previewing}
             quiet={!!draggedId}
-            onFocus={() => setFocus(p.bar.trip.id)}
+            onHover={(on) => setFocus(on ? p.bar.trip.id : null)}
             onOpen={() => onOpenTask(p.bar.trip.id)}
             onDrag={p.bar.trip.status === "DELIVERED" ? undefined : (e) => onTripDrag(p.bar.trip, e)}
           />
@@ -152,7 +152,7 @@ function SmallBar({
   dim,
   dragging,
   quiet,
-  onFocus,
+  onHover,
   onOpen,
   onDrag,
 }: {
@@ -164,7 +164,8 @@ function SmallBar({
   dragging: boolean;
   /** Some trip is being dragged: no tooltips over the rows. */
   quiet: boolean;
-  onFocus: () => void;
+  /** The pointer came or went. Not keyboard focus: that stays on a trip after its window closes. */
+  onHover: (on: boolean) => void;
   onOpen: () => void;
   onDrag?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
@@ -190,8 +191,8 @@ function SmallBar({
               onDrag(e);
             })
           }
-          onMouseEnter={onFocus}
-          onFocus={onFocus}
+          onMouseEnter={() => onHover(true)}
+          onMouseLeave={() => onHover(false)}
           className={cn(
             TONES[bar.tone],
             // overflow-clip, not hidden: the title can stay sticky while scrolling.

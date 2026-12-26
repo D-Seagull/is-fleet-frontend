@@ -879,7 +879,6 @@
         "header": "План на {date}",
         "parking": "Паркінг",
         "parkingChoice": "Паркінг на вибір",
-        "guarded": "під охороною",
         "coords": "Координати",
         "pause": "Старт після паузи {hours} год",
         "arrival": "Плановане прибуття {time}",
