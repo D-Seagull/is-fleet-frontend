@@ -62,9 +62,7 @@ describe("day plan", () => {
     const text = composeDayPlanMessage(
       {
         ...emptyDraft(),
-        parkingName: "Saverne",
-        parkingCoords: "48.74, 7.36",
-        parkingGuarded: true,
+        parkings: [{ name: "Saverne", address: "", coords: "48.74, 7.36", guarded: true }],
         pauseHours: 9,
         arrivalTime: "08:00",
         arrivalStopId: "u",
@@ -82,6 +80,25 @@ describe("day plan", () => {
       "Пором: 06:30, booking(77812)",
       "Бронювання на 7:30",
     ]);
+  });
+
+  it("numbers several parkings and skips the empty ones", () => {
+    const draft = {
+      ...emptyDraft(),
+      parkings: [
+        { name: "Saverne", address: "", coords: "48.74, 7.36", guarded: true },
+        { name: " ", address: "", coords: "", guarded: true },
+        { name: "Metz", address: "", coords: "", guarded: false },
+      ],
+    };
+    const text = composeDayPlanMessage(draft, { date: "2026-12-21", dayLabel: "d", stops: [], typeLabel, t });
+    expect(text.split("\n")).toEqual([
+      "header(d)",
+      "parkingChoice:",
+      "1. Saverne — 48.74, 7.36 (guarded)",
+      "2. Metz",
+    ]);
+    expect(isEmptyDraft({ ...emptyDraft(), parkings: [draft.parkings[1]] })).toBe(true);
   });
 
   it("leaves out working hours of another day and an empty plan has nothing", () => {
@@ -105,6 +122,7 @@ describe("day plan", () => {
       parkingAddress: null,
       parkingCoords: null,
       parkingGuarded: true,
+      moreParkings: [{ name: null, address: null, coords: "48.7, 7.3", guarded: false }],
       pauseHours: 11,
       arrivalTime: null,
       arrivalStopId: null,
@@ -114,6 +132,8 @@ describe("day plan", () => {
       alarmId: null,
       sentAt: null,
     });
-    expect(d).toMatchObject({ parkingName: "Saverne", parkingGuarded: true, pauseHours: 11, alarmAt: "" });
+    expect(d).toMatchObject({
+      parkings: [{ name: "Saverne", address: "", coords: "", guarded: true }, { name: "", coords: "48.7, 7.3" }],
+      pauseHours: 11, alarmAt: "" });
   });
 });

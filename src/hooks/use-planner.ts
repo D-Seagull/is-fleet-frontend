@@ -6,7 +6,7 @@ import { useDmUnreadSummary } from "@/hooks/use-dm-unread";
 import type { PlannerPick } from "@/lib/planner-scope";
 import { columnForStatus, loadedAfter, type Board, type BoardColumn, type BoardScope, type BoardTruck } from "@/lib/planner";
 import type { TripStatus } from "@/hooks/use-trips";
-import type { DayPlan, SavedParking } from "@/lib/day-plan";
+import type { DayPlan, ParkingOption, SavedParking } from "@/lib/day-plan";
 import type { CalendarData } from "@/lib/planner-calendar";
 import type { ShiftedTrip } from "@/lib/shift-trip";
 
@@ -134,6 +134,7 @@ export interface SaveDayPlanPayload {
   parkingAddress: string | null;
   parkingCoords: string | null;
   parkingGuarded: boolean;
+  moreParkings: ParkingOption[];
   pauseHours: number | null;
   arrivalTime: string | null;
   arrivalStopId: string | null;

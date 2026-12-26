@@ -9,6 +9,16 @@ import { stopLabel } from "@/lib/stop-types";
 
 export const PAUSE_HOURS = [9, 11, 24, 45] as const;
 
+/** The most parkings one plan can offer (the server takes 1 + 4). */
+export const MAX_PARKINGS = 5;
+
+export interface ParkingOption {
+  name: string | null;
+  address: string | null;
+  coords: string | null;
+  guarded: boolean;
+}
+
 export interface DayPlan {
   id: string;
   truckId: string;
@@ -17,6 +27,8 @@ export interface DayPlan {
   parkingAddress: string | null;
   parkingCoords: string | null;
   parkingGuarded: boolean;
+  /** Other parkings to choose from, after the one above. */
+  moreParkings?: ParkingOption[];
   pauseHours: number | null;
   arrivalTime: string | null;
   arrivalStopId: string | null;
@@ -33,14 +45,24 @@ export interface SavedParking {
   address: string | null;
   coords: string | null;
   guarded: boolean;
+  /** Free (false), paid (true) or not known; an industrial zone is a kind of its own. */
+  fee: boolean | null;
+  kind: "PARKING" | "INDUSTRIAL";
 }
+
+export interface ParkingDraft {
+  name: string;
+  address: string;
+  coords: string;
+  guarded: boolean;
+}
+
+export const emptyParking = (): ParkingDraft => ({ name: "", address: "", coords: "", guarded: false });
 
 /** What the form edits (everything but ids and bookkeeping). */
 export interface DayPlanDraft {
-  parkingName: string;
-  parkingAddress: string;
-  parkingCoords: string;
-  parkingGuarded: boolean;
+  /** Parkings the driver can choose from; the form always shows at least one. */
+  parkings: ParkingDraft[];
   pauseHours: number | null;
   arrivalTime: string;
   arrivalStopId: string | null;
@@ -51,10 +73,7 @@ export interface DayPlanDraft {
 }
 
 export const emptyDraft = (): DayPlanDraft => ({
-  parkingName: "",
-  parkingAddress: "",
-  parkingCoords: "",
-  parkingGuarded: false,
+  parkings: [emptyParking()],
   pauseHours: null,
   arrivalTime: "",
   arrivalStopId: null,
@@ -76,10 +95,10 @@ export function toLocalInput(iso: string | null | undefined): string {
 export function draftFromPlan(p: DayPlan | null | undefined): DayPlanDraft {
   if (!p) return emptyDraft();
   return {
-    parkingName: p.parkingName ?? "",
-    parkingAddress: p.parkingAddress ?? "",
-    parkingCoords: p.parkingCoords ?? "",
-    parkingGuarded: p.parkingGuarded,
+    parkings: [
+      { name: p.parkingName, address: p.parkingAddress, coords: p.parkingCoords, guarded: p.parkingGuarded },
+      ...(p.moreParkings ?? []),
+    ].map((k) => ({ name: k.name ?? "", address: k.address ?? "", coords: k.coords ?? "", guarded: k.guarded })),
     pauseHours: p.pauseHours,
     arrivalTime: p.arrivalTime ?? "",
     arrivalStopId: p.arrivalStopId,
@@ -89,12 +108,17 @@ export function draftFromPlan(p: DayPlan | null | undefined): DayPlanDraft {
   };
 }
 
+/** The options with something in them, trimmed. */
+export function filledParkings(d: DayPlanDraft): ParkingDraft[] {
+  return d.parkings
+    .map((p) => ({ ...p, name: p.name.trim(), address: p.address.trim(), coords: p.coords.trim() }))
+    .filter((p) => p.name || p.address || p.coords);
+}
+
 /** True when the form says nothing at all (nothing to send). */
 export function isEmptyDraft(d: DayPlanDraft): boolean {
   return (
-    !d.parkingName.trim() &&
-    !d.parkingAddress.trim() &&
-    !d.parkingCoords.trim() &&
+    filledParkings(d).length === 0 &&
     d.pauseHours == null &&
     !d.arrivalTime &&
     !d.ref.trim() &&
@@ -159,13 +183,17 @@ export function composeDayPlanMessage(
   const lines: string[] = [t("header", { date: ctx.dayLabel })];
   const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" — ");
 
-  const name = draft.parkingName.trim();
-  const address = draft.parkingAddress.trim();
-  const coords = draft.parkingCoords.trim();
-  if (name || address || coords) {
-    const head = draft.parkingGuarded ? `${t("parking")} (${t("guarded")})` : t("parking");
-    const place = [name, address].filter(Boolean).join(", ");
-    lines.push(`${head}: ${join(place, coords)}`);
+  const parkings = filledParkings(draft);
+  const place = (p: ParkingDraft) => join([p.name, p.address].filter(Boolean).join(", "), p.coords);
+  if (parkings.length === 1) {
+    const [p] = parkings;
+    const head = p.guarded ? `${t("parking")} (${t("guarded")})` : t("parking");
+    lines.push(`${head}: ${place(p)}`);
+  } else if (parkings.length > 1) {
+    lines.push(`${t("parkingChoice")}:`);
+    parkings.forEach((p, i) =>
+      lines.push(`${i + 1}. ${place(p)}${p.guarded ? ` (${t("guarded")})` : ""}`),
+    );
   }
 
   if (draft.pauseHours != null) lines.push(t("pause", { hours: draft.pauseHours }));

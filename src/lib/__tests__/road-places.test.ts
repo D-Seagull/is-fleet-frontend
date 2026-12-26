@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+import { emptyParking, type SavedParking } from "@/lib/day-plan";
+import {
+  DEFAULT_FILTER,
+  addParking,
+  categoryOf,
+  filterPlaces,
+  inPlan,
+  insertVia,
+  locateOnLine,
+  parseCoords,
+  placesNear,
+  removeParkingAt,
+  searchSaved,
+  toParkingDraft,
+  waypointsOf,
+  type LatLng,
+  type RoadPlace,
+} from "@/lib/road-places";
+
+const line: LatLng[] = [
+  [52, 10],
+  [52, 12],
+];
+const road = (over: Partial<RoadPlace>): RoadPlace => ({
+  id: "OSM:way/1",
+  kind: "PARKING",
+  country: "DE",
+  lat: 52.01,
+  lng: 11,
+  name: "TIR",
+  capacity: null,
+  fee: null,
+  guarded: null,
+  amenities: [],
+  openingHours: null,
+  offKm: 1.1,
+  atKm: 68,
+  ...over,
+});
+const saved = (over: Partial<SavedParking>): SavedParking => ({
+  id: "s1",
+  name: "Наш",
+  address: null,
+  coords: "52.02, 10.5",
+  guarded: true,
+  fee: null,
+  kind: "PARKING",
+  ...over,
+});
+
+describe("parseCoords", () => {
+  it.each([
+    ["48.74, 7.36", [48.74, 7.36]],
+    ["48.74,7.36", [48.74, 7.36]],
+    [" 48.74 7.36 ", [48.74, 7.36]],
+    ["51.5; -0.12", [51.5, -0.12]],
+  ])("reads %s", (text, at) => expect(parseCoords(text)).toEqual(at));
+
+  it.each(["", null, "Saverne", "48.74", "148.74, 7.36", "48,74, 7,36"])("refuses %s", (text) =>
+    expect(parseCoords(text)).toBeNull(),
+  );
+});
+
+describe("locateOnLine", () => {
+  it("measures off and along the line", () => {
+    const { offKm, atKm } = locateOnLine([52.1, 11], line);
+    expect(offKm).toBeCloseTo(11.1, 0);
+    expect(atKm).toBeCloseTo(68, 0);
+  });
+  it("works around one point", () => {
+    expect(locateOnLine([52.1, 10], [[52, 10]]).offKm).toBeCloseTo(11.1, 0);
+  });
+});
+
+describe("places", () => {
+  it("puts each place in one category", () => {
+    expect(categoryOf({ kind: "PARKING", fee: false })).toBe("free");
+    expect(categoryOf({ kind: "PARKING", fee: true })).toBe("paid");
+    expect(categoryOf({ kind: "PARKING", fee: null })).toBe("unknown");
+    expect(categoryOf({ kind: "REST_AREA", fee: false })).toBe("free");
+    expect(categoryOf({ kind: "INDUSTRIAL", fee: null })).toBe("industrial");
+  });
+
+  it("mixes confirmed and OSM places in driving order", () => {
+    const got = placesNear(line, 10, [road({})], [saved({}), saved({ id: "far", coords: "53, 11" }), saved({ id: "none", coords: null })]);
+    expect(got.map((p) => p.confirmed)).toEqual([true, false]);
+  });
+
+  it("a confirmed parking replaces its OSM twin and takes what it doesn't know itself", () => {
+    const got = placesNear(
+      line,
+      10,
+      [road({ fee: true, capacity: 40, amenities: ["shower"] }), road({ id: "OSM:way/2", kind: "INDUSTRIAL" })],
+      [saved({ coords: "52.0101, 11.0001" })],
+    );
+    expect(got).toHaveLength(2);
+    expect(got.find((p) => p.confirmed)).toMatchObject({ category: "paid", capacity: 40, amenities: ["shower"] });
+    expect(got.find((p) => !p.confirmed)?.category).toBe("industrial");
+  });
+
+  it("what people said wins over OSM, and a zone stays a zone", () => {
+    const at = { coords: "52.0101, 11.0001" };
+    expect(placesNear(line, 10, [road({ fee: true })], [saved({ ...at, fee: false })])[0].category).toBe("free");
+    expect(placesNear(line, 10, [], [saved({ ...at, kind: "INDUSTRIAL" })])[0].category).toBe("industrial");
+  });
+
+  it("drops places left from a wider search", () => {
+    expect(placesNear(line, 1, [road({})], [])).toHaveLength(0);
+  });
+
+  it("filters by category, confirmed and shower", () => {
+    const all = placesNear(
+      line,
+      10,
+      [road({}), road({ id: "b", lat: 52.03, amenities: ["shower"] }), road({ id: "c", lat: 52.05, kind: "INDUSTRIAL" })],
+      [saved({})],
+    );
+    expect(filterPlaces(all, DEFAULT_FILTER)).toHaveLength(3);
+    expect(filterPlaces(all, { ...DEFAULT_FILTER, shower: true }).map((p) => p.id)).toEqual(["b"]);
+    expect(filterPlaces(all, { ...DEFAULT_FILTER, confirmed: true }).map((p) => p.id)).toEqual(["saved:s1"]);
+  });
+});
+
+describe("the plan's parkings", () => {
+  const [a, b] = placesNear(line, 10, [road({}), road({ id: "b", lat: 52.03 })], []);
+
+  it("fills the empty row first, then adds", () => {
+    const one = addParking([emptyParking()], toParkingDraft(a));
+    expect(one).toEqual([{ name: "TIR", address: "", coords: "52.01000, 11.00000", guarded: false }]);
+    expect(addParking(one, toParkingDraft(b))).toHaveLength(2);
+  });
+
+  it("tells apart two places of the same name", () => {
+    const plan = [toParkingDraft(a)];
+    expect(inPlan(a, plan)).toBe(true);
+    expect(inPlan(b, plan)).toBe(false);
+  });
+
+  it("never goes over five and keeps one row", () => {
+    const five = Array.from({ length: 5 }, () => toParkingDraft(a));
+    expect(addParking(five, toParkingDraft(b))).toHaveLength(5);
+    expect(removeParkingAt([toParkingDraft(a)], a)).toEqual([emptyParking()]);
+  });
+});
+
+describe("searchSaved", () => {
+  const list = [saved({ name: "Shell (48.811, 6.538)" }), saved({ id: "s2", name: "Aire de Verlaine", coords: "50.6, 5.3" })];
+  it("finds by words in any order and by coordinates", () => {
+    expect(searchSaved(list, "")).toHaveLength(2);
+    expect(searchSaved(list, "verlaine AIRE").map((p) => p.id)).toEqual(["s2"]);
+    expect(searchSaved(list, "50.6").map((p) => p.id)).toEqual(["s2"]);
+    expect(searchSaved(list, "bp")).toEqual([]);
+  });
+});
+
+describe("the route changed by hand", () => {
+  const stops = [
+    { id: "a", at: [52, 10] as LatLng },
+    { id: "b", at: [52, 11] as LatLng },
+    { id: "c", at: [52, 12] as LatLng },
+  ];
+  const ids = (vias: Parameters<typeof waypointsOf>[1]) =>
+    waypointsOf(stops, vias).map((w) => w.stopId ?? w.viaId);
+  const add = (vias: Parameters<typeof waypointsOf>[1], id: string, lng: number, at: LatLng = [52.3, lng]) =>
+    insertVia(stops, vias, line, [52, lng], { id, at });
+
+  it("puts a point between the waypoints around the place it was pulled from", () => {
+    let vias = add([], "v2", 11.5);
+    vias = add(vias, "v1", 10.5);
+    vias = add(vias, "v3", 11.8);
+    vias = add(vias, "v0", 10.2);
+    expect(ids(vias)).toEqual(["a", "v0", "v1", "b", "v2", "v3", "c"]);
+  });
+
+  it("never goes past the last stop", () => {
+    expect(ids(add([], "v", 12.5, [52, 13]))).toEqual(["a", "b", "v", "c"]);
+  });
+
+  it("forgets points of a stop that is gone", () => {
+    expect(waypointsOf(stops.slice(0, 1), add([], "v", 11.5))).toHaveLength(1);
+  });
+});

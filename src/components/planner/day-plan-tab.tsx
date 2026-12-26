@@ -1,22 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
-import { BookmarkPlus, Check, ChevronDown, Loader2, MapPin, Send, Trash2 } from "lucide-react";
+import { BookmarkPlus, Check, ChevronDown, Loader2, MapPin, MapPinned, Plus, Send, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { TripStop } from "@/hooks/use-trips";
 import {
   useDayPlan,
@@ -27,6 +21,7 @@ import {
   useSaveParking,
 } from "@/hooks/use-planner";
 import { useConfirm } from "@/components/confirm-dialog";
+import { ParkingMapDialog } from "@/components/planner/parking-map-dialog";
 import { TruckMemo } from "@/components/planner/truck-memo";
 import { useAuthStore } from "@/store/auth";
 import { enqueueMessage } from "@/lib/message-outbox";
@@ -35,16 +30,21 @@ import { dateFnsLocale } from "@/lib/date-fns-locale";
 import { stopLabel } from "@/lib/stop-types";
 import type { BoardTruck } from "@/lib/planner";
 import {
+  MAX_PARKINGS,
   PAUSE_HOURS,
   arrivalStops,
   composeDayPlanMessage,
   crossingsOnDate,
   draftFromPlan,
+  emptyParking,
+  filledParkings,
   hoursOnDate,
   isEmptyDraft,
   type DayPlan,
   type DayPlanDraft,
+  type ParkingDraft,
 } from "@/lib/day-plan";
+import { addParking, removeParkingAt, searchSaved } from "@/lib/road-places";
 
 const addDays = (date: string, n: number) => {
   const d = new Date(`${date}T12:00:00Z`);
@@ -145,6 +145,177 @@ export function DayPlanTab({
   );
 }
 
+/** Saved parkings drawn in the menu at once; the search finds the rest. */
+const SAVED_SHOWN = 50;
+
+/** One parking option: name, coordinates, guarded; picked from the saved ones or typed. */
+function ParkingFields({
+  value,
+  number,
+  onChange,
+  onRemove,
+}: {
+  value: ParkingDraft;
+  /** Its place in the list; null when it is the only one. */
+  number: number | null;
+  onChange: (patch: Partial<ParkingDraft>) => void;
+  onRemove: () => void;
+}) {
+  const t = useTranslations("planner.dayPlan");
+  const id = useId();
+  const { data: parkings = [] } = useSavedParkings();
+  const saveParking = useSaveParking();
+  const tMap = useTranslations("planner.parkingMap");
+  const [query, setQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const matches = searchSaved(parkings, query);
+
+  const name = value.name.trim();
+  const address = value.address.trim();
+  const coords = value.coords.trim();
+  const saved = parkings.find((p) => p.name === name);
+  const changed =
+    !!name &&
+    (!saved ||
+      (saved.coords ?? "") !== coords ||
+      (saved.address ?? "") !== address ||
+      saved.guarded !== value.guarded);
+  const map = coords || name ? mapsUrl(coords || name) : null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <Caption htmlFor={id}>{number ? `${t("parking")} ${number}` : t("parking")}</Caption>
+        <div className="flex items-center gap-2">
+          <Popover
+            open={menuOpen}
+            onOpenChange={(o) => {
+              setMenuOpen(o);
+              setQuery("");
+            }}
+          >
+            <PopoverTrigger className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline">
+              {t("fromSaved")}
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="flex w-72 flex-col gap-1 p-1">
+              {parkings.length === 0 ? (
+                <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("noSaved")}</div>
+              ) : (
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={tMap("searchSaved")}
+                  aria-label={tMap("searchSaved")}
+                  className="h-8"
+                />
+              )}
+              <div className="max-h-60 overflow-y-auto">
+                {matches.slice(0, SAVED_SHOWN).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      onChange({
+                        name: p.name,
+                        address: p.address ?? "",
+                        coords: p.coords ?? "",
+                        guarded: p.guarded,
+                      });
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full flex-col items-start rounded-sm px-2 py-1.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                  >
+                    <span className="text-sm break-words">{p.name}</span>
+                    {(p.coords || p.guarded) && (
+                      <span className="text-xs text-muted-foreground">
+                        {[p.coords, p.guarded ? t("guarded") : null].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </button>
+                ))}
+                {parkings.length > 0 && matches.length === 0 && (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">{tMap("savedNotFound")}</div>
+                )}
+                {matches.length > SAVED_SHOWN && (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {tMap("savedMore", { shown: SAVED_SHOWN, total: matches.length })}
+                  </div>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="justify-start"
+                disabled={!changed || saveParking.isPending}
+                onClick={() => {
+                  setMenuOpen(false);
+                  saveParking.mutate(
+                    { name, address: address || null, coords: coords || null, guarded: value.guarded },
+                    {
+                      onSuccess: () => toast.success(t("parkingSaved")),
+                      onError: () => toast.error(t("failed")),
+                    },
+                  );
+                }}
+              >
+                <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+                {t("saveParking")}
+              </Button>
+            </PopoverContent>
+          </Popover>
+          {number && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`${t("removeParking")} ${number}`}
+              title={t("removeParking")}
+              className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+      <Input
+        id={id}
+        value={value.name}
+        maxLength={120}
+        onChange={(e) => onChange({ name: e.target.value })}
+        placeholder={t("parkingPlaceholder")}
+      />
+      <div className="flex gap-1.5">
+        <Input
+          value={value.coords}
+          maxLength={80}
+          onChange={(e) => onChange({ coords: e.target.value })}
+          placeholder={t("coordsPlaceholder")}
+          aria-label={t("coords")}
+          className="tabular-nums"
+        />
+        {map ? (
+          <Button asChild variant="outline">
+            <a href={map} target="_blank" rel="noreferrer" onClick={(e) => externalLinkClick(e, map)}>
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              {t("map")}
+            </a>
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" disabled>
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            {t("map")}
+          </Button>
+        )}
+      </div>
+      <label className="flex w-fit items-center gap-2 text-sm">
+        <Checkbox checked={value.guarded} onCheckedChange={(v) => onChange({ guarded: v === true })} />
+        {t("guarded")}
+      </label>
+    </div>
+  );
+}
+
 function DayPlanForm({
   truck,
   date,
@@ -158,14 +329,14 @@ function DayPlanForm({
 }) {
   const t = useTranslations("planner.dayPlan");
   const tMsg = useTranslations("planner.dayPlan.msg");
+  const tMap = useTranslations("planner.parkingMap");
+  const [mapOpen, setMapOpen] = useState(false);
   const tStop = useTranslations("common.stopType");
   const locale = dateFnsLocale(useLocale());
   const me = useAuthStore((s) => s.user);
   const [draft, setDraft] = useState<DayPlanDraft>(() => draftFromPlan(plan));
   const set = (patch: Partial<DayPlanDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
-  const { data: parkings = [] } = useSavedParkings();
-  const saveParking = useSaveParking();
   const savePlan = useSaveDayPlan();
   const markSent = useMarkDayPlanSent();
   const deleteDraft = useDeleteDayPlanDraft();
@@ -193,14 +364,6 @@ function DayPlanForm({
   const crossings = crossingsOnDate(stops, date);
   const refFromOrder = !!stop?.ref && draft.ref.trim() === stop.ref;
 
-  const savedParking = parkings.find((p) => p.name === draft.parkingName.trim());
-  const parkingChanged =
-    !!draft.parkingName.trim() &&
-    (!savedParking ||
-      (savedParking.coords ?? "") !== draft.parkingCoords.trim() ||
-      (savedParking.address ?? "") !== draft.parkingAddress.trim() ||
-      savedParking.guarded !== draft.parkingGuarded);
-
   // Alarm: a time on the plan's day ("YYYY-MM-DDTHH:mm" in the draft).
   const alarmTime = draft.alarmAt ? draft.alarmAt.slice(11, 16) : "";
   const setAlarm = (on: boolean, time = alarmTime || "06:00") =>
@@ -216,20 +379,29 @@ function DayPlanForm({
     });
   };
 
-  const payload = () => ({
-    truckId: truck.id,
-    date,
-    parkingName: draft.parkingName.trim() || null,
-    parkingAddress: draft.parkingAddress.trim() || null,
-    parkingCoords: draft.parkingCoords.trim() || null,
-    parkingGuarded: draft.parkingGuarded,
-    pauseHours: draft.pauseHours,
-    arrivalTime: draft.arrivalTime || null,
-    arrivalStopId: draft.arrivalStopId,
-    ref: draft.ref.trim() || null,
-    info: draft.info.trim() || null,
-    alarmAt: draft.alarmAt ? new Date(draft.alarmAt).toISOString() : null,
-  });
+  const payload = () => {
+    const [first, ...more] = filledParkings(draft).map((p) => ({
+      name: p.name || null,
+      address: p.address || null,
+      coords: p.coords || null,
+      guarded: p.guarded,
+    }));
+    return {
+      truckId: truck.id,
+      date,
+      parkingName: first?.name ?? null,
+      parkingAddress: first?.address ?? null,
+      parkingCoords: first?.coords ?? null,
+      parkingGuarded: first?.guarded ?? false,
+      moreParkings: more,
+      pauseHours: draft.pauseHours,
+      arrivalTime: draft.arrivalTime || null,
+      arrivalStopId: draft.arrivalStopId,
+      ref: draft.ref.trim() || null,
+      info: draft.info.trim() || null,
+      alarmAt: draft.alarmAt ? new Date(draft.alarmAt).toISOString() : null,
+    };
+  };
 
   async function save() {
     setBusy(true);
@@ -280,7 +452,7 @@ function DayPlanForm({
         id: saved.id,
         alarmTime: draft.alarmAt || null,
         alarmTitle: t("alarmTitle"),
-        alarmNote: draft.parkingName.trim() || undefined,
+        alarmNote: filledParkings(draft).map((p) => p.name).filter(Boolean).join(" / ").slice(0, 500) || undefined,
       });
       toast.success(t("sentToast"));
     } catch {
@@ -292,106 +464,47 @@ function DayPlanForm({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Parking */}
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <Caption htmlFor="dp-parking">{t("parking")}</Caption>
-          <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline">
-              {t("fromSaved")}
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-72 w-72 overflow-y-auto">
-              {parkings.length === 0 && (
-                <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("noSaved")}</div>
-              )}
-              {parkings.map((p) => (
-                <DropdownMenuItem
-                  key={p.id}
-                  onSelect={() =>
-                    set({
-                      parkingName: p.name,
-                      parkingAddress: p.address ?? "",
-                      parkingCoords: p.coords ?? "",
-                      parkingGuarded: p.guarded,
-                    })
-                  }
-                  className="flex flex-col items-start gap-0"
-                >
-                  <span className="text-sm">{p.name}</span>
-                  {(p.coords || p.guarded) && (
-                    <span className="text-xs text-muted-foreground">
-                      {[p.coords, p.guarded ? t("guarded") : null].filter(Boolean).join(" · ")}
-                    </span>
-                  )}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={!parkingChanged || saveParking.isPending}
-                onSelect={() =>
-                  saveParking.mutate(
-                    {
-                      name: draft.parkingName.trim(),
-                      address: draft.parkingAddress.trim() || null,
-                      coords: draft.parkingCoords.trim() || null,
-                      guarded: draft.parkingGuarded,
-                    },
-                    {
-                      onSuccess: () => toast.success(t("parkingSaved")),
-                      onError: () => toast.error(t("failed")),
-                    },
-                  )
-                }
-              >
-                <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
-                {t("saveParking")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <Input
-          id="dp-parking"
-          value={draft.parkingName}
-          onChange={(e) => set({ parkingName: e.target.value })}
-          placeholder={t("parkingPlaceholder")}
-        />
-        <div className="flex gap-1.5">
-          <Input
-            value={draft.parkingCoords}
-            onChange={(e) => set({ parkingCoords: e.target.value })}
-            placeholder={t("coordsPlaceholder")}
-            aria-label={t("coords")}
-            className="tabular-nums"
+      {/* Parkings to choose from */}
+      <section className="flex flex-col gap-3">
+        {draft.parkings.map((p, i) => (
+          <ParkingFields
+            key={i}
+            value={p}
+            number={draft.parkings.length > 1 ? i + 1 : null}
+            onChange={(patch) =>
+              setDraft((d) => ({ ...d, parkings: d.parkings.map((k, n) => (n === i ? { ...k, ...patch } : k)) }))
+            }
+            onRemove={() => setDraft((d) => ({ ...d, parkings: d.parkings.filter((_, n) => n !== i) }))}
           />
-          {draft.parkingCoords.trim() || draft.parkingName.trim() ? (
-            <Button asChild variant="outline">
-              <a
-                href={mapsUrl(draft.parkingCoords.trim() || draft.parkingName.trim())}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) =>
-                  externalLinkClick(e, mapsUrl(draft.parkingCoords.trim() || draft.parkingName.trim()))
-                }
-              >
-                <MapPin className="h-4 w-4" aria-hidden="true" />
-                {t("map")}
-              </a>
-            </Button>
-          ) : (
-            <Button type="button" variant="outline" disabled>
-              <MapPin className="h-4 w-4" aria-hidden="true" />
-              {t("map")}
+        ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button type="button" variant="outline" size="sm" onClick={() => setMapOpen(true)}>
+            <MapPinned className="h-4 w-4" aria-hidden="true" />
+            {tMap("pick")}
+          </Button>
+          {draft.parkings.length < MAX_PARKINGS && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="w-fit text-primary hover:text-primary"
+              onClick={() => setDraft((d) => ({ ...d, parkings: [...d.parkings, emptyParking()] }))}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t("addParking")}
             </Button>
           )}
         </div>
-        <label className="flex w-fit items-center gap-2 text-sm">
-          <Checkbox
-            checked={draft.parkingGuarded}
-            onCheckedChange={(v) => set({ parkingGuarded: v === true })}
+        {mapOpen && (
+          <ParkingMapDialog
+            onOpenChange={setMapOpen}
+            subtitle={[truck.plate, truck.trip?.title].filter(Boolean).join(" · ")}
+            stops={stops}
+            parkings={draft.parkings}
+            onAdd={(p) => setDraft((d) => ({ ...d, parkings: addParking(d.parkings, p) }))}
+            onRemove={(p) => setDraft((d) => ({ ...d, parkings: removeParkingAt(d.parkings, p) }))}
           />
-          {t("guarded")}
-        </label>
+        )}
       </section>
 
       {/* Pause + planned arrival */}
