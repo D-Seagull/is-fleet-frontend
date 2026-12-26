@@ -73,7 +73,7 @@ describe("day plan", () => {
     );
     expect(text.split("\n")).toEqual([
       "header(пн, 21.12)",
-      "parking (guarded): Saverne — 48.74, 7.36",
+      "parking: Saverne — 48.74, 7.36",
       "pause(9)",
       "arrival(08:00) — [UNLOADING]: Lyon 69000 — 45.7, 4.8",
       "ref(1546574) · hours(08:00–16:00)",
@@ -95,7 +95,7 @@ describe("day plan", () => {
     expect(text.split("\n")).toEqual([
       "header(d)",
       "parkingChoice:",
-      "1. Saverne — 48.74, 7.36 (guarded)",
+      "1. Saverne — 48.74, 7.36",
       "2. Metz",
     ]);
     expect(isEmptyDraft({ ...emptyDraft(), parkings: [draft.parkings[1]] })).toBe(true);

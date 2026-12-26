@@ -879,7 +879,6 @@
         "header": "Planas {date}",
         "parking": "Stovėjimo aikštelė",
         "parkingChoice": "Stovėjimo aikštelė pasirinktinai",
-        "guarded": "saugoma",
         "coords": "Koordinatės",
         "pause": "Pradėti po {hours} val. poilsio",
         "arrival": "Planuojamas atvykimas {time}",

@@ -879,7 +879,6 @@
         "header": "Plan für {date}",
         "parking": "Parkplatz",
         "parkingChoice": "Parkplatz zur Auswahl",
-        "guarded": "bewacht",
         "coords": "Koordinaten",
         "pause": "Start nach {hours} Std. Pause",
         "arrival": "Geplante Ankunft {time}",

@@ -1,7 +1,7 @@
-import { ArrowDownToLine, ArrowUpFromLine, MapPin, Stamp, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, MapPin, Plus, Ship, SquareParking, Stamp, Truck, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BoardTruck } from "@/lib/planner";
-import type { StopKind } from "@/lib/planner-calendar";
+import { stopKind, type StopKind } from "@/lib/planner-calendar";
 
 /** Looks shared by the calendar's detailed and small views. */
 
@@ -26,6 +26,33 @@ export function StopDot({ kind }: { kind: StopKind }) {
   return (
     <span aria-hidden="true" className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full", cls)}>
       <Icon className="h-2.5 w-2.5" strokeWidth={3} />
+    </span>
+  );
+}
+
+/** What a point of the map's route is: a stop as in the calendar, or the map's own. */
+export type MapMark = StopKind | "parking" | "crossing" | "truck" | "new";
+
+const MARK: Record<MapMark, { icon: LucideIcon; cls: string }> = {
+  ...STOP,
+  parking: { icon: SquareParking, cls: "bg-indigo-600 text-white" },
+  crossing: { icon: Ship, cls: "bg-sky-700 text-white" },
+  truck: { icon: Truck, cls: "bg-gray-900 text-white" },
+  new: { icon: Plus, cls: "bg-gray-900 text-white" },
+};
+
+export function markOf(stop: Parameters<typeof stopKind>[0]): MapMark {
+  if (stop.type === "PARKING") return "parking";
+  if (stop.type === "CROSSING") return "crossing";
+  return stopKind(stop);
+}
+
+/** The calendar's mark, big enough for the map and its list of points. */
+export function RouteMark({ mark, className }: { mark: MapMark; className?: string }) {
+  const { icon: Icon, cls } = MARK[mark];
+  return (
+    <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", cls, className)}>
+      <Icon className="size-3.5" strokeWidth={2.75} />
     </span>
   );
 }

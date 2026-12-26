@@ -188,14 +188,10 @@ export function composeDayPlanMessage(
   const parkings = filledParkings(draft);
   const place = (p: ParkingDraft) => join([p.name, p.address].filter(Boolean).join(", "), p.coords);
   if (parkings.length === 1) {
-    const [p] = parkings;
-    const head = p.guarded ? `${t("parking")} (${t("guarded")})` : t("parking");
-    lines.push(`${head}: ${place(p)}`);
+    lines.push(`${t("parking")}: ${place(parkings[0])}`);
   } else if (parkings.length > 1) {
     lines.push(`${t("parkingChoice")}:`);
-    parkings.forEach((p, i) =>
-      lines.push(`${i + 1}. ${place(p)}${p.guarded ? ` (${t("guarded")})` : ""}`),
-    );
+    parkings.forEach((p, i) => lines.push(`${i + 1}. ${place(p)}`));
   }
 
   if (draft.pauseHours != null) lines.push(t("pause", { hours: draft.pauseHours }));

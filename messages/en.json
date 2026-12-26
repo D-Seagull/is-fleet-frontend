@@ -879,7 +879,6 @@
         "header": "Plan for {date}",
         "parking": "Parking",
         "parkingChoice": "Parking, your choice",
-        "guarded": "guarded",
         "coords": "Coordinates",
         "pause": "Start after a {hours} h break",
         "arrival": "Planned arrival {time}",
