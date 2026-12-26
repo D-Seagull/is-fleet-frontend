@@ -57,6 +57,7 @@ import { AiCard } from "../_components/ai-card";
 import { UsageCard } from "../_components/usage-card";
 import { TrucksCard } from "../_components/trucks-card";
 import { CollapsibleListCard } from "../_components/collapsible-list-card";
+import { DangerZoneCard } from "../_components/danger-zone-card";
 import { AdminId } from "@/components/admin-id";
 import type { AdminCompanyUser } from "@/hooks/use-admin-company";
 
@@ -155,6 +156,14 @@ export default function AdminCompanyDetailPage() {
       {id && <AiCard companyId={id} />}
 
       <UsersCard users={data?.users} isLoading={isLoading} />
+
+      {id && data && (
+        <DangerZoneCard
+          companyId={id}
+          name={data.name}
+          isActive={data.isActive}
+        />
+      )}
     </div>
   );
 }

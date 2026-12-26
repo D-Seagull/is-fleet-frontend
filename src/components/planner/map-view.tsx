@@ -21,9 +21,10 @@ import { fullName } from "@/lib/format";
 import { planDrive } from "@/lib/driving-time";
 import { toLocalInput, type ParkingDraft } from "@/lib/day-plan";
 import type { BoardTruck } from "@/lib/planner";
-import { HERE, VEHICLE_LIMITS, formatCoords, type Vehicle } from "@/lib/road-places";
+import { HERE, VEHICLE_LIMITS, addParking, formatCoords, removeParkingAt, type Vehicle } from "@/lib/road-places";
 
 const TRUCK_KEY = "planner.map.truck";
+const TRIP_KEY = "planner.map.trip";
 /** A route of its own, without a truck. */
 const NO_TRUCK = "";
 
@@ -37,8 +38,8 @@ export function MapView({
 }: {
   trucks: BoardTruck[];
   canPlan: (truck: BoardTruck) => boolean;
-  /** Open the truck's day plan with this parking in it. */
-  onPlan: (truck: BoardTruck, parking: ParkingDraft) => void;
+  /** Open the truck's day plan with these parkings in it. */
+  onPlan: (truck: BoardTruck, parkings: ParkingDraft[]) => void;
 }) {
   const t = useTranslations("planner.map");
   const [picked, setPicked] = useState<string | null>(() => localStorage.getItem(TRUCK_KEY));
@@ -52,7 +53,7 @@ export function MapView({
       (a, b) =>
         Number(b.id === truck?.trip?.id) - Number(a.id === truck?.trip?.id) || a.createdAt.localeCompare(b.createdAt),
     );
-  const [tripId, setTripId] = useState<string | null>(null);
+  const [tripId, setTripId] = useState<string | null>(() => localStorage.getItem(TRIP_KEY));
   const current = open.find((x) => x.id === tripId) ?? open[0];
   const stops = useMemo(() => [...(current?.stops ?? [])].sort((a, b) => a.order - b.order), [current]);
 
@@ -80,7 +81,10 @@ export function MapView({
             className={selectClass}
             aria-label={t("trip")}
             value={current.id}
-            onChange={(e) => setTripId(e.target.value)}
+            onChange={(e) => {
+              setTripId(e.target.value);
+              localStorage.setItem(TRIP_KEY, e.target.value);
+            }}
           >
             {open.map((x) => (
               <option key={x.id} value={x.id}>
@@ -109,7 +113,7 @@ export function MapView({
       loaded={current?.id === truck?.trip?.id && !!truck?.trip?.loaded}
       stops={stops}
       truckPicker={truckPicker}
-      onAdd={truck && canPlan(truck) ? (p) => onPlan(truck, p) : undefined}
+      onPlan={truck && canPlan(truck) ? (parkings) => onPlan(truck, parkings) : undefined}
     />
   );
 }
@@ -383,19 +387,21 @@ function RouteScreen({
   loaded,
   stops,
   truckPicker,
-  onAdd,
+  onPlan,
 }: {
   truckId: string | null;
   loaded: boolean;
   stops: TripStop[];
   truckPicker: React.ReactNode;
-  onAdd?: (p: ParkingDraft) => void;
+  onPlan?: (parkings: ParkingDraft[]) => void;
 }) {
   const t = useTranslations("planner.map");
   const tMap = useTranslations("planner.parkingMap");
   const locale = dateFnsLocale(useLocale());
   const id = useId();
   const trip = useTripRoute({ truckId, loaded, stops });
+  /** Parkings ticked for the day plan, not sent there yet. */
+  const [picked, setPicked] = useState<ParkingDraft[]>([]);
   const [placing, setPlacing] = useState<string | null>(null);
   const [startText, setStartText] = useState(() => toLocalInput(new Date().toISOString()));
   const [driven, setDriven] = useState(0);
@@ -555,8 +561,14 @@ function RouteScreen({
       trip={trip}
       placing={placing}
       onPlacing={setPlacing}
-      parkings={[]}
-      onAdd={onAdd}
+      parkings={picked}
+      onAdd={onPlan && ((p) => setPicked((list) => addParking(list, p)))}
+      onRemove={(p) => setPicked((list) => removeParkingAt(list, p))}
+      onDone={() => {
+        onPlan?.(picked.filter((p) => p.coords));
+        setPicked([]);
+      }}
+      onClear={() => setPicked([])}
       panel={panel}
     />
   );

@@ -62,6 +62,7 @@ export function ParkingMapDialog({
           parkings={parkings}
           onAdd={onAdd}
           onRemove={onRemove}
+          onDone={() => onOpenChange(false)}
           listOpen
           panel={
             <div className="flex flex-col gap-3 p-4">
