@@ -75,8 +75,11 @@ export function DayPlanTab({
   today,
   initialDate,
   stops,
+  withParking,
 }: {
   truck: BoardTruck;
+  /** Picked on the planner's map: goes into the form right away. */
+  withParking?: ParkingDraft;
   /** "YYYY-MM-DD", the board's wall clock. */
   today: string;
   /** Open on this day (a calendar cell) instead of today. */
@@ -139,6 +142,7 @@ export function DayPlanTab({
           date={date}
           plan={plan ?? null}
           stops={stops}
+          withParking={withParking}
         />
       )}
     </div>
@@ -321,10 +325,12 @@ function DayPlanForm({
   date,
   plan,
   stops,
+  withParking,
 }: {
   truck: BoardTruck;
   date: string;
   plan: DayPlan | null;
+  withParking?: ParkingDraft;
   stops: TripStop[];
 }) {
   const t = useTranslations("planner.dayPlan");
@@ -334,7 +340,10 @@ function DayPlanForm({
   const tStop = useTranslations("common.stopType");
   const locale = dateFnsLocale(useLocale());
   const me = useAuthStore((s) => s.user);
-  const [draft, setDraft] = useState<DayPlanDraft>(() => draftFromPlan(plan));
+  const [draft, setDraft] = useState<DayPlanDraft>(() => {
+    const d = draftFromPlan(plan);
+    return withParking ? { ...d, parkings: addParking(d.parkings, withParking) } : d;
+  });
   const set = (patch: Partial<DayPlanDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const savePlan = useSaveDayPlan();
@@ -499,6 +508,8 @@ function DayPlanForm({
           <ParkingMapDialog
             onOpenChange={setMapOpen}
             subtitle={[truck.plate, truck.trip?.title].filter(Boolean).join(" · ")}
+            truckId={truck.id}
+            loaded={truck.trip?.loaded ?? false}
             stops={stops}
             parkings={draft.parkings}
             onAdd={(p) => setDraft((d) => ({ ...d, parkings: addParking(d.parkings, p) }))}

@@ -48,6 +48,8 @@ export interface SavedParking {
   /** Free (false), paid (true) or not known; an industrial zone is a kind of its own. */
   fee: boolean | null;
   kind: "PARKING" | "INDUSTRIAL";
+  /** A comment for the whole company. */
+  note?: string | null;
 }
 
 export interface ParkingDraft {

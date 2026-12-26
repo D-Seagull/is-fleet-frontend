@@ -1,12 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emptyParking, type SavedParking } from "@/lib/day-plan";
 import {
+  applyOrder,
+  fromWaypoints,
   DEFAULT_FILTER,
   addParking,
   categoryOf,
   filterPlaces,
   inPlan,
   insertVia,
+  loadPosition,
+  nextStopId,
+  storePosition,
   locateOnLine,
   parseCoords,
   placesNear,
@@ -102,6 +107,7 @@ describe("places", () => {
   it("what people said wins over OSM, and a zone stays a zone", () => {
     const at = { coords: "52.0101, 11.0001" };
     expect(placesNear(line, 10, [road({ fee: true })], [saved({ ...at, fee: false })])[0].category).toBe("free");
+    expect(placesNear(line, 10, [road({})], [saved({ ...at, note: "Вузький заїзд" })])[0].note).toBe("Вузький заїзд");
     expect(placesNear(line, 10, [], [saved({ ...at, kind: "INDUSTRIAL" })])[0].category).toBe("industrial");
   });
 
@@ -161,7 +167,7 @@ describe("the route changed by hand", () => {
     { id: "c", at: [52, 12] as LatLng },
   ];
   const ids = (vias: Parameters<typeof waypointsOf>[1]) =>
-    waypointsOf(stops, vias).map((w) => w.stopId ?? w.viaId);
+    waypointsOf(stops, vias).map((w) => (w.stop ?? w.via)!.id);
   const add = (vias: Parameters<typeof waypointsOf>[1], id: string, lng: number, at: LatLng = [52.3, lng]) =>
     insertVia(stops, vias, line, [52, lng], { id, at });
 
@@ -177,7 +183,55 @@ describe("the route changed by hand", () => {
     expect(ids(add([], "v", 12.5, [52, 13]))).toEqual(["a", "b", "v", "c"]);
   });
 
+  it("reads the rows back after they are moved", () => {
+    const rows = waypointsOf(stops, add([], "v", 10.5));
+    expect(rows.map((r) => (r.stop ?? r.via)!.id)).toEqual(["a", "v", "b", "c"]);
+    const moved = fromWaypoints([rows[1], rows[3], rows[0], rows[2]]);
+    expect(moved.order).toEqual(["c", "a", "b"]);
+    expect(moved.vias).toMatchObject([{ id: "v", after: "" }]);
+    expect(applyOrder(stops, moved.order).map((s) => s.id)).toEqual(["c", "a", "b"]);
+    // A stop the order doesn't know (added to the trip later) keeps its place.
+    expect(applyOrder(stops, ["c", "a"]).map((s) => s.id)).toEqual(["c", "b", "a"]);
+  });
+
+  it("does not add the same parking twice", () => {
+    const p = { ...emptyParking(), name: "P", coords: "52.1, 10.2" };
+    const once = addParking([emptyParking()], p);
+    expect(addParking(once, p)).toEqual([p]);
+  });
+
+  it("starts a route that has no stops", () => {
+    expect(insertVia([], [], [], [52, 10], { id: "v", at: [52, 10] })).toEqual([{ id: "v", at: [52, 10], after: "" }]);
+  });
+
   it("forgets points of a stop that is gone", () => {
     expect(waypointsOf(stops.slice(0, 1), add([], "v", 11.5))).toHaveLength(1);
+  });
+});
+
+describe("where the truck is", () => {
+  const stops = ["LOADING", "PARKING", "LOADING", "UNLOADING", "UNLOADING"].map((type, i) => ({ id: `${i}`, type }));
+
+  it("goes to the first stop, or past the loadings with the load on", () => {
+    expect(nextStopId(stops, false)).toBe("0");
+    expect(nextStopId(stops, true)).toBe("3");
+    expect(nextStopId(stops.slice(0, 1), true)).toBe("0");
+    expect(nextStopId([], true)).toBeNull();
+  });
+
+  it("remembers a position per truck until it is too old", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+    });
+    const p = { at: [52, 10] as LatLng, time: 1000, next: "3" };
+    storePosition("t1", p);
+    expect(loadPosition("t1", 2000)).toEqual(p);
+    expect(loadPosition("t2", 2000)).toBeNull();
+    expect(loadPosition("t1", 13 * 3_600_000)).toBeNull();
+    storePosition("t1", null);
+    expect(loadPosition("t1", 2000)).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

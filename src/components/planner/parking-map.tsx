@@ -3,12 +3,72 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { CATEGORY_COLOR, type LatLng, type MapPlace, type Via } from "@/lib/road-places";
+import { drawSign, SIGN } from "@/components/planner/place-icon";
+import { CATEGORIES, HERE, type Category, type LatLng, type MapPlace, type Via } from "@/lib/road-places";
 import { useAuthStore } from "@/store/auth";
 
 /** Free OpenStreetMap tiles; another provider's style goes in the env variable. */
-const STYLE_URL =
-  process.env.NEXT_PUBLIC_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
+const CUSTOM_STYLE = process.env.NEXT_PUBLIC_MAP_STYLE_URL;
+const STYLE_URL = CUSTOM_STYLE || "https://tiles.openfreemap.org/styles/liberty";
+
+/** Our colours over the free style: calm land, white roads, yellow motorways. */
+const COLORS: [layer: RegExp, color: string][] = [
+  [/^background$/, "#f3f4f2"],
+  [/^landuse_residential$/, "#e9ebee"],
+  [/^(park|landcover_grass|landuse_pitch|landuse_track|landuse_cemetery)$/, "#d3edd4"],
+  [/^landcover_wood$/, "#c4e6c8"],
+  [/^landcover_sand$/, "#f6eed3"],
+  [/^landuse_(school|hospital)$/, "#eceaf3"],
+  [/^(water|waterway_(river|other|tunnel))$/, "#9ad6ef"],
+  [/^aeroway_fill$/, "#e3e6ec"],
+  [/^(road|bridge|tunnel)_motorway(_link)?_casing$/, "#ecb94f"],
+  [/^(road|bridge|tunnel)_motorway(_link)?$/, "#ffd97d"],
+  [/^(road|bridge|tunnel)_.*casing$/, "#d5dae2"],
+  [/^(road|bridge|tunnel)_(link|secondary_tertiary|trunk_primary|minor|street|service_track)$/, "#ffffff"],
+  [/^building$/, "#e2e4e8"],
+];
+/** Shops and relief colours only get in the way of the parkings. */
+const HIDDEN = /^(natural_earth|poi_r20|poi_r7|park_outline)$/;
+
+function restyle(m: MapLibreMap) {
+  for (const { id, type } of m.getStyle().layers) {
+    if (HIDDEN.test(id)) m.setLayoutProperty(id, "visibility", "none");
+    const color = COLORS.find(([re]) => re.test(id))?.[1];
+    if (color && (type === "background" || type === "fill" || type === "line")) {
+      m.setPaintProperty(id, `${type}-color`, color);
+    }
+  }
+}
+
+const ROUTE_LAYERS = { "route-edge": "#ffffff", route: "#1a63f5" };
+const DRAW_MS = 1100;
+
+/** The route drawn up to this share of its length. */
+function drawRoute(m: MapLibreMap, share: number) {
+  for (const [layer, color] of Object.entries(ROUTE_LAYERS)) {
+    m.setPaintProperty(
+      layer,
+      "line-gradient",
+      share >= 1 ? undefined : ["step", ["line-progress"], color, share, "rgba(0,0,0,0)"],
+    );
+  }
+}
+
+const lessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Room for the cards over the map, so that the route isn't under them. */
+const PANEL_PX = 340;
+const padding = (m: MapLibreMap, listOpen: boolean) => {
+  const width = m.getContainer().clientWidth;
+  // The same widths at which the cards go to the sides (@2xl, @5xl).
+  const side = width >= 672;
+  return {
+    top: 90,
+    bottom: 50,
+    left: side ? PANEL_PX + 40 : 50,
+    right: listOpen && width >= 1024 ? PANEL_PX + 20 : 60,
+  };
+};
 
 export interface MapStop {
   id: string;
@@ -23,12 +83,43 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 /** Ours, not TomTom's: the server adds the key, so it needs the login. */
 const SATELLITE_URL = `${API_URL}/road-places/satellite/{z}/{x}/{y}`;
 
+const iconId = (category: Category, confirmed: boolean) => `place-${category}${confirmed ? "-confirmed" : ""}`;
+
+/** The signs of places and the plate for a group of them. */
+function addIcons(m: MapLibreMap) {
+  const px = 3;
+  const image = (canvas: HTMLCanvasElement) =>
+    canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  for (const c of CATEGORIES) {
+    for (const ok of [false, true]) m.addImage(iconId(c, ok), image(drawSign(c, ok, px)), { pixelRatio: px });
+  }
+  const plate = document.createElement("canvas");
+  plate.width = plate.height = 28 * px;
+  const c = plate.getContext("2d")!;
+  c.scale(px, px);
+  c.beginPath();
+  c.roundRect(1, 1, 26, 26, 9);
+  c.fillStyle = "#ffffff";
+  c.fill();
+  c.beginPath();
+  c.roundRect(3, 3, 22, 22, 7);
+  c.fillStyle = "#334155";
+  c.fill();
+  // Only the middle stretches with the number, the corners stay round.
+  m.addImage("places-group", image(plate), {
+    pixelRatio: px,
+    stretchX: [[11 * px, 17 * px]],
+    stretchY: [[11 * px, 17 * px]],
+    content: [7 * px, 6 * px, 21 * px, 22 * px],
+  });
+}
+
 const points = (places: MapPlace[]): GeoJSON.FeatureCollection => ({
   type: "FeatureCollection",
   features: places.map((p) => ({
     type: "Feature",
     geometry: { type: "Point", coordinates: [p.lng, p.lat] },
-    properties: { id: p.id, confirmed: p.confirmed, color: CATEGORY_COLOR[p.category] },
+    properties: { id: p.id, confirmed: p.confirmed, icon: iconId(p.category, p.confirmed) },
   })),
 });
 
@@ -48,6 +139,23 @@ const lineOf = (line: LatLng[]): GeoJSON.FeatureCollection => ({
 
 const setData = (map: MapLibreMap, id: string, data: GeoJSON.FeatureCollection) =>
   (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
+
+/** Lucide's "truck": the markers are plain DOM, not React. */
+const TRUCK_ICON =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
+
+/** The chosen parking: the same sign, bigger, drops onto the map. */
+function selectedPin(category: Category, confirmed: boolean): HTMLDivElement {
+  const el = document.createElement("div");
+  el.className = "pointer-events-none";
+  const sign = drawSign(category, confirmed, 4);
+  sign.className =
+    "origin-bottom animate-in fade-in slide-in-from-top-6 zoom-in-75 duration-300 motion-reduce:animate-none";
+  sign.style.width = `${SIGN.width * 1.5}px`;
+  sign.style.height = `${SIGN.height * 1.5}px`;
+  el.append(sign);
+  return el;
+}
 
 /** A point the route was pulled through: big enough to take, small on the map. */
 function viaDot(): HTMLButtonElement {
@@ -73,12 +181,15 @@ export default function ParkingMap({
   vias,
   viaTitle,
   fitKey,
+  routing,
   focus,
+  listOpen,
   onSelect,
   onPlace,
   onPullRoute,
   onMoveVia,
   onRemoveVia,
+  onMenu,
 }: {
   line: LatLng[];
   /** The real road, not a straight line between the stops. */
@@ -95,21 +206,29 @@ export default function ParkingMap({
   viaTitle: string;
   /** The view goes back to the whole route when this changes. */
   fitKey: string;
+  /** The line is about to change: the view waits for it. */
+  routing: boolean;
   /** Fly close to a point; a new object = fly again. */
   focus: { at: LatLng } | null;
+  /** The list covers the right side, as the route card always does the left. */
+  listOpen: boolean;
   onSelect: (id: string) => void;
   onPlace: (at: LatLng) => void;
   /** The line was taken at `grab` and dropped at `at`. */
   onPullRoute: (grab: LatLng, at: LatLng) => void;
   onMoveVia: (id: string, at: LatLng) => void;
   onRemoveVia: (id: string) => void;
+  /** Right click (a long tap on a touch screen); x, y = pixels on the map. */
+  onMenu: (at: LatLng, x: number, y: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  const handlers = useRef({ placing, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia });
+  const handlers = useRef({ placing, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia, onMenu, places });
   const lineNow = useRef(line);
+  const drawn = useRef<{ map: MapLibreMap; key: string } | null>(null);
+  const fitted = useRef<{ map: MapLibreMap; key: string } | null>(null);
   useEffect(() => {
-    handlers.current = { placing, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia };
+    handlers.current = { placing, onSelect, onPlace, onPullRoute, onMoveVia, onRemoveVia, onMenu, places };
     lineNow.current = line;
   });
 
@@ -129,10 +248,12 @@ export default function ParkingMap({
       },
       dragRotate: false,
       pitchWithRotate: false,
+      fadeDuration: 200,
       attributionControl: { compact: false },
     });
     m.touchZoomRotate.disableRotation();
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+    if (!CUSTOM_STYLE) m.on("style.load", () => restyle(m));
     m.on("load", () => {
       // Under the names of towns and roads, over everything else.
       m.addSource("satellite", {
@@ -146,61 +267,75 @@ export default function ParkingMap({
         { id: "satellite", type: "raster", source: "satellite", layout: { visibility: "none" } },
         m.getStyle().layers.find((l) => l.type === "symbol")?.id,
       );
-      m.addSource("route", { type: "geojson", data: lineOf([]) });
-      m.addSource("places", { type: "geojson", data: points([]) });
+      m.addSource("route", { type: "geojson", data: lineOf([]), lineMetrics: true, attribution: "© TomTom" });
+      // From afar near places are one plate with their number.
+      addIcons(m);
+      m.addSource("places", {
+        type: "geojson",
+        data: points([]),
+        cluster: true,
+        clusterMaxZoom: 8,
+        clusterRadius: 34,
+      });
       // White edge: a blue line is lost on a satellite picture.
       m.addLayer({
         id: "route-edge",
         type: "line",
         source: "route",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#ffffff", "line-width": 7, "line-opacity": 0.85 },
+        paint: {
+          "line-color": ROUTE_LAYERS["route-edge"],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 5, 7, 12, 12],
+        },
       });
       m.addLayer({
         id: "route",
         type: "line",
         source: "route",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#1d4ed8", "line-width": 4 },
+        paint: {
+          "line-color": ROUTE_LAYERS.route,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 5, 4, 12, 8],
+        },
       });
+      const font = m
+        .getStyle()
+        .layers.map((l) => (l.type === "symbol" ? l.layout?.["text-font"] : undefined))
+        .findLast(Array.isArray);
       m.addLayer({
         id: "places",
-        type: "circle",
+        type: "symbol",
         source: "places",
-        // Confirmed places are bigger and on top of the rest.
-        layout: { "circle-sort-key": ["case", ["get", "confirmed"], 1, 0] },
-        paint: {
-          "circle-color": ["get", "color"],
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 1.5,
-          "circle-radius": [
-            "interpolate", ["linear"], ["zoom"],
-            4, ["case", ["get", "confirmed"], 6, 4],
-            10, ["case", ["get", "confirmed"], 11, 7],
-          ],
+        filter: ["!", ["has", "point_count"]],
+        layout: {
+          "icon-image": ["get", "icon"],
+          "icon-anchor": "bottom",
+          // The picture has a little room for the shadow under the tip.
+          "icon-offset": [0, 3],
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 4, 0.55, 8, 0.7, 12, 0.95],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          // Confirmed places are on top of the rest.
+          "symbol-sort-key": ["case", ["get", "confirmed"], 1, 0],
         },
       });
       m.addLayer({
-        id: "selected",
-        type: "circle",
+        id: "clusters",
+        type: "symbol",
         source: "places",
-        filter: ["==", ["get", "id"], ""],
-        paint: {
-          "circle-color": ["get", "color"],
-          "circle-radius": 11,
-          "circle-stroke-color": "#101828",
-          "circle-stroke-width": 3,
+        filter: ["has", "point_count"],
+        layout: {
+          "icon-image": "places-group",
+          "icon-text-fit": "both",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          "text-field": ["concat", "P ", ["get", "point_count_abbreviated"]],
+          "text-size": 12,
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
+          ...(font && { "text-font": font as string[] }),
         },
-      });
-      m.addLayer({
-        id: "confirmed",
-        type: "circle",
-        source: "places",
-        filter: ["==", ["get", "confirmed"], true],
-        paint: {
-          "circle-color": "#ffffff",
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2, 10, 4],
-        },
+        paint: { "text-color": "#ffffff" },
       });
       setMap(m);
     });
@@ -208,31 +343,51 @@ export default function ParkingMap({
       const h = handlers.current;
       if (h.placing) return h.onPlace([e.lngLat.lat, e.lngLat.lng]);
       if (!m.getLayer("places")) return;
-      // A finger is wider than a dot: take the closest one around the tap.
-      const r = 12;
+      // A finger is wider than a sign: take the closest one around the tap.
+      const r = 8;
       const hits = m.queryRenderedFeatures(
         [
           [e.point.x - r, e.point.y - r],
           [e.point.x + r, e.point.y + r],
         ],
-        { layers: ["places"] },
+        { layers: ["places", "clusters"] },
       );
-      let best: { id: string; d: number } | null = null;
+      let best: { f: (typeof hits)[number]; at: [number, number]; d: number } | null = null;
       for (const f of hits) {
         if (f.geometry.type !== "Point") continue;
-        const at = m.project(f.geometry.coordinates as [number, number]);
-        const d = Math.hypot(at.x - e.point.x, at.y - e.point.y);
-        if (!best || d < best.d) best = { id: String(f.properties.id), d };
+        const at = f.geometry.coordinates as [number, number];
+        // A sign stands over its place: measure to the middle of the sign.
+        const d = m.project(at).sub(new maplibregl.Point(0, f.properties.cluster ? 0 : 16)).dist(e.point);
+        if (!best || d < best.d) best = { f, at, d };
       }
-      if (best) h.onSelect(best.id);
+      if (!best) return;
+      const { f, at } = best;
+      if (!f.properties.cluster) return h.onSelect(String(f.properties.id));
+      // Open the circle: close enough for its places to come apart.
+      void m
+        .getSource<GeoJSONSource>("places")
+        ?.getClusterExpansionZoom(f.properties.cluster_id)
+        .then((zoom) => m.easeTo({ center: at, zoom: zoom + 0.5, duration: 700 }))
+        .catch(() => undefined);
+    });
+
+    m.on("contextmenu", (e) => {
+      e.preventDefault();
+      // On a sign the menu is about its place: the sign itself stands higher.
+      // From our data: the map rounds the points it draws.
+      const h = handlers.current;
+      const id = m.getLayer("places") && m.queryRenderedFeatures(e.point, { layers: ["places"] })[0]?.properties.id;
+      const { lat, lng } = h.places.find((p) => p.id === id) ?? e.lngLat;
+      h.onMenu([lat, lng], e.point.x, e.point.y);
     });
 
     // Pull the route: take the line, drop it where the road should go.
-    const near = (p: maplibregl.Point, layer: string, r: number) =>
-      !!m.getLayer(layer) &&
-      m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: [layer] }).length > 0;
+    const near = (p: maplibregl.Point, layers: string[], r: number) =>
+      !!m.getLayer(layers[0]) &&
+      m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers }).length > 0;
+    const PLACES = ["places", "clusters"];
     const onRoute = (p: maplibregl.Point) =>
-      !handlers.current.placing && !near(p, "places", 4) && near(p, "route", 6);
+      !handlers.current.placing && !near(p, PLACES, 4) && near(p, ["route"], 6);
     let pull: { from: maplibregl.Point; grab: LatLng; ghost: maplibregl.Marker | null } | null = null;
 
     m.on("mousemove", (e) => {
@@ -243,7 +398,7 @@ export default function ParkingMap({
         return;
       }
       if (handlers.current.placing) return;
-      m.getCanvas().style.cursor = near(e.point, "places", 0) ? "pointer" : onRoute(e.point) ? "grab" : "";
+      m.getCanvas().style.cursor = near(e.point, PLACES, 0) ? "pointer" : onRoute(e.point) ? "grab" : "";
     });
     m.on("mousedown", (e) => {
       if (e.originalEvent.button !== 0 || !onRoute(e.point)) return;
@@ -267,7 +422,9 @@ export default function ParkingMap({
     return () => {
       window.removeEventListener("mouseup", drop);
       setMap(null);
-      m.remove();
+      // A moment later: when React runs the effects again (hot reload, strict
+      // mode), those below still hold this map until the state is updated.
+      setTimeout(() => m.remove());
     };
   }, []);
 
@@ -279,27 +436,42 @@ export default function ParkingMap({
     if (!map) return;
     setData(map, "route", lineOf(line));
     map.setPaintProperty("route", "line-dasharray", road ? undefined : [2, 2]);
-  }, [map, line, road]);
+    // A new route is drawn from its start; a changed one is just there.
+    const isNew = drawn.current?.map !== map || drawn.current.key !== fitKey;
+    if (!road || !isNew || lessMotion()) return drawRoute(map, 1);
+    drawn.current = { map, key: fitKey };
+    let frame = 0;
+    const from = performance.now();
+    const step = (now: number) => {
+      const x = Math.min(1, Math.max(0.001, (now - from) / DRAW_MS));
+      drawRoute(map, x < 1 ? 1 - (1 - x) ** 3 : 1);
+      if (x < 1) frame = requestAnimationFrame(step);
+    };
+    step(from);
+    return () => cancelAnimationFrame(frame);
+  }, [map, line, road, fitKey]);
 
   // The whole route in view: for a new route, not for each point moved by hand.
   useEffect(() => {
     const now = lineNow.current;
-    if (!map || !fitKey) return;
+    if (!map || !fitKey || routing) return;
+    if (fitted.current?.map === map && fitted.current.key === fitKey) return;
+    fitted.current = { map, key: fitKey };
     if (now.length === 1) {
-      map.easeTo({ center: [now[0][1], now[0][0]], zoom: 8 });
+      map.easeTo({ center: [now[0][1], now[0][0]], zoom: 8.5, duration: 900 });
     } else if (now.length > 1) {
       const b = new maplibregl.LngLatBounds();
       for (const [lat, lng] of now) b.extend([lng, lat]);
-      map.fitBounds(b, { padding: 50, maxZoom: 11, duration: 400 });
+      map.fitBounds(b, { padding: padding(map, listOpen), maxZoom: 11, duration: 900 });
     }
-  }, [map, fitKey]);
+  }, [map, fitKey, routing, listOpen]);
 
   useEffect(() => {
     if (map) map.setLayoutProperty("satellite", "visibility", satellite ? "visible" : "none");
   }, [map, satellite]);
 
   useEffect(() => {
-    if (map && focus) map.flyTo({ center: [focus.at[1], focus.at[0]], zoom: 17, duration: 1200 });
+    if (map && focus) map.flyTo({ center: [focus.at[1], focus.at[0]], zoom: 17, duration: 1800 });
   }, [map, focus]);
 
   useEffect(() => {
@@ -332,28 +504,37 @@ export default function ParkingMap({
     const markers = stops.map((s) => {
       const el = document.createElement("div");
       el.className =
-        "flex size-6 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow";
+        "flex size-7 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md";
       el.style.backgroundColor = s.color;
       el.style.pointerEvents = "none";
-      el.textContent = s.letter;
+      if (s.id === HERE) el.innerHTML = TRUCK_ICON;
+      else el.textContent = s.letter;
       el.title = s.label;
       return new maplibregl.Marker({ element: el }).setLngLat([s.at[1], s.at[0]]).addTo(map);
     });
     return () => markers.forEach((x) => x.remove());
   }, [map, stops]);
 
-  useEffect(() => {
-    if (!map) return;
-    map.setFilter("selected", ["==", ["get", "id"], selectedId ?? ""]);
-  }, [map, selectedId]);
-
   // Picked in the list: bring it into view.
   const selected = places.find((p) => p.id === selectedId);
   const [lat, lng] = [selected?.lat, selected?.lng];
+  const category = selected?.category;
+  const confirmed = !!selected?.confirmed;
+  useEffect(() => {
+    if (!map || lat === undefined || lng === undefined || !category) return;
+    const pin = new maplibregl.Marker({
+      element: selectedPin(category, confirmed),
+      anchor: "bottom",
+      offset: [0, 4],
+    })
+      .setLngLat([lng, lat])
+      .addTo(map);
+    return () => void pin.remove();
+  }, [map, lat, lng, category, confirmed]);
   useEffect(() => {
     if (!map || lat === undefined || lng === undefined) return;
     if (!map.getBounds().contains([lng, lat]) || map.getZoom() < 7) {
-      map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 9) });
+      map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 9), duration: 800 });
     }
   }, [map, lat, lng]);
 

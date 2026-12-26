@@ -13,6 +13,7 @@ import { StatusRail } from "@/components/planner/status-rail";
 import { useTripsByTruck } from "@/hooks/use-trips";
 import { useAuthStore } from "@/store/auth";
 import { fullName } from "@/lib/format";
+import type { ParkingDraft } from "@/lib/day-plan";
 import type { BoardTruck } from "@/lib/planner";
 
 export type PlannerTab = "chat" | "task" | "plan";
@@ -28,6 +29,7 @@ export function PlannerPanel({
   date,
   tripId,
   initialTab,
+  withParking,
   onNewTask,
   onOpenTruck,
 }: {
@@ -38,6 +40,8 @@ export function PlannerPanel({
   /** The trip to edit in "Завдання" (a calendar bar) instead of the current one. */
   tripId?: string;
   initialTab?: PlannerTab;
+  /** A parking picked on the map, for the day plan. */
+  withParking?: ParkingDraft;
   /** Idle truck: open the new-task form. */
   onNewTask: () => void;
   /** Open the full truck panel (documents, alarms, info…). */
@@ -163,7 +167,7 @@ export function PlannerPanel({
             className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 pt-3"
           >
             {canPlan && (
-              <DayPlanTab truck={truck} today={today} initialDate={date} stops={stops} />
+              <DayPlanTab truck={truck} today={today} initialDate={date} stops={stops} withParking={withParking} />
             )}
           </TabsContent>
         </Tabs>

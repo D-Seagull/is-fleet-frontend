@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, CalendarDays, Columns3, ListRestart } from "lucide-react";
+import { Loader2, CalendarDays, Columns3, ListRestart, Map as MapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   useBoardStatusMove,
@@ -33,6 +33,8 @@ import { ManagerPicker } from "@/components/planner/manager-picker";
 import { teamOf, trucksInPick, type PlannerPick } from "@/lib/planner-scope";
 import { ManagerStrip } from "@/components/planner/manager-strip";
 import { CalendarView } from "@/components/planner/calendar-view";
+import { MapView } from "@/components/planner/map-view";
+import type { ParkingDraft } from "@/lib/day-plan";
 import { enqueueMessage } from "@/lib/message-outbox";
 import { composeShiftMessage } from "@/lib/shift-trip";
 import { stopLabel } from "@/lib/stop-types";
@@ -117,10 +119,14 @@ function dropTargetAt(truck: BoardTruck, trucks: BoardTruck[], under: Element, y
   return last ? `after:${last.dataset.boardTruck}` : null;
 }
 
-/** Board or calendar, remembered on this device. */
+/** Board, calendar or map, remembered on this device. */
 const VIEW_KEY = "planner.view";
-type PlannerView = "board" | "calendar";
-const readView = (): PlannerView => (localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "board");
+const VIEWS = { board: Columns3, calendar: CalendarDays, map: MapIcon };
+type PlannerView = keyof typeof VIEWS;
+const readView = (): PlannerView => {
+  const v = localStorage.getItem(VIEW_KEY);
+  return v === "calendar" || v === "map" ? v : "board";
+};
 const subscribeView = (cb: () => void) => {
   window.addEventListener(VIEW_KEY, cb);
   window.addEventListener("storage", cb);
@@ -143,7 +149,7 @@ export default function PlannerPage() {
   // picker's counts need it anyway, and switching is instant.
   const isLead = me?.role === "ADMIN" || me?.role === "TEAMLEAD";
   const [picked, setPicked] = useState<PlannerPick | null>(null);
-  // Board or calendar, remembered on this device.
+  // Board, calendar or map, remembered on this device.
   const view = useSyncExternalStore(subscribeView, readView, () => "board" as const);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -194,7 +200,7 @@ export default function PlannerPage() {
   } | null>(null);
   // The side panel of a card (chat / task / day plan), by truck id so it
   // follows the live board.
-  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string; tripId?: string } | null>(null);
+  const [panel, setPanel] = useState<{ truckId: string; tab: PlannerTab; date?: string; tripId?: string; parking?: ParkingDraft } | null>(null);
   const panelTruck = panel ? board?.trucks.find((x) => x.id === panel.truckId) ?? null : null;
   // A manager plans the trucks they manage; a teamlead / admin any of them
   // (same rule as the server).
@@ -408,8 +414,8 @@ export default function PlannerPage() {
         {/* The sidebar already names the page: the title is for screen readers only. */}
         <h1 className="sr-only">{t("title")}</h1>
         <div role="group" aria-label={t("view.label")} className="flex rounded-lg border bg-muted p-0.5">
-          {(["board", "calendar"] as const).map((v) => {
-            const Icon = v === "board" ? Columns3 : CalendarDays;
+          {(Object.keys(VIEWS) as PlannerView[]).map((v) => {
+            const Icon = VIEWS[v];
             return (
               <button
                 key={v}
@@ -472,6 +478,12 @@ export default function PlannerPage() {
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
+      ) : view === "map" ? (
+        <MapView
+          trucks={calendarTrucks}
+          canPlan={canPlan}
+          onPlan={(truck, parking) => setPanel({ truckId: truck.id, tab: "plan", parking })}
+        />
       ) : trucks.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm text-muted-foreground">
           {t(managerId ? "team.emptyManager" : scope === "my" ? "emptyMy" : scope === "team" ? "team.empty" : "emptyAll")}
@@ -605,6 +617,7 @@ export default function PlannerPage() {
               date={panel!.date}
               tripId={panel!.tripId}
               initialTab={panel!.tab}
+              withParking={panel!.parking}
               onNewTask={() => setTaskFor(panelTruck)}
               onOpenTruck={() => {
                 setPanel(null);

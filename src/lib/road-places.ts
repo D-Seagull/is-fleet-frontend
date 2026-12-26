@@ -57,6 +57,8 @@ export interface MapPlace {
   guarded: boolean;
   amenities: string[];
   openingHours: string | null;
+  /** The company's comment. */
+  note: string;
   /** From the route, and along it from the start (km). */
   offKm: number;
   atKm: number;
@@ -116,6 +118,7 @@ const fromRoad = (p: RoadPlace): MapPlace => ({
   guarded: p.guarded === true,
   amenities: p.amenities,
   openingHours: p.openingHours,
+  note: "",
   offKm: p.offKm,
   atKm: p.atKm,
 });
@@ -170,6 +173,7 @@ export function placesNear(
       guarded: s.guarded,
       amenities: twin?.amenities ?? [],
       openingHours: twin?.openingHours ?? null,
+      note: s.note ?? "",
       offKm,
       atKm,
     });
@@ -224,8 +228,10 @@ export const inPlan = (p: MapPlace, parkings: ParkingDraft[]): boolean =>
 
 const isBlank = (k: ParkingDraft) => !k.name.trim() && !k.address.trim() && !k.coords.trim();
 
-/** Into the first empty row of the form, else as one more option. */
+/** Into the first empty row of the form, else as one more option; never twice. */
 export function addParking(parkings: ParkingDraft[], p: ParkingDraft): ParkingDraft[] {
+  const at = parseCoords(p.coords);
+  if (at && parkings.some((k) => isAt(k, { lat: at[0], lng: at[1] }))) return parkings;
   const blank = parkings.findIndex(isBlank);
   if (blank >= 0) return parkings.map((k, i) => (i === blank ? p : k));
   return parkings.length < MAX_PARKINGS ? [...parkings, p] : parkings;
@@ -254,25 +260,39 @@ export function searchSaved(parkings: SavedParking[], query: string): SavedParki
 export interface Via {
   id: string;
   at: LatLng;
-  /** The trip's stop it comes after. */
+  /** The trip's stop it comes after; "" = before them all (or there are none). */
   after: string;
+  /** Set when it came from an address or a parking. */
+  label?: string;
 }
 
-export interface Waypoint {
-  /** Set for a trip's stop. */
-  stopId: string | null;
-  viaId: string | null;
-  at: LatLng;
+export interface Waypoint<S> {
+  /** One of the two is set. */
+  stop: S | null;
+  via: Via | null;
 }
 
 /** The stops with the dispatcher's points between them, in driving order. */
-export function waypointsOf(stops: { id: string; at: LatLng }[], vias: Via[]): Waypoint[] {
-  return stops.flatMap((s) => [
-    { stopId: s.id, viaId: null, at: s.at },
-    ...vias
-      .filter((v) => v.after === s.id)
-      .map((v) => ({ stopId: null, viaId: v.id, at: v.at })),
-  ]);
+export function waypointsOf<S extends { id: string }>(stops: S[], vias: Via[]): Waypoint<S>[] {
+  const after = (id: string) => vias.filter((v) => v.after === id).map((via) => ({ stop: null, via }));
+  return [...after(""), ...stops.flatMap((stop) => [{ stop, via: null }, ...after(stop.id)])];
+}
+
+/** The other way round: rows in a new order, back to stops and points. */
+export function fromWaypoints<S extends { id: string }>(rows: Waypoint<S>[]): { order: string[]; vias: Via[] } {
+  const order: string[] = [];
+  const vias: Via[] = [];
+  for (const { stop, via } of rows) {
+    if (stop) order.push(stop.id);
+    else if (via) vias.push({ ...via, after: order.at(-1) ?? "" });
+  }
+  return { order, vias };
+}
+
+/** Stops in the dispatcher's order; those it doesn't name keep their places. */
+export function applyOrder<S extends { id: string }>(stops: S[], order: string[] = []): S[] {
+  const named = order.flatMap((id) => stops.find((s) => s.id === id) ?? []);
+  return stops.map((s) => (order.includes(s.id) ? named.shift()! : s));
 }
 
 /**
@@ -284,46 +304,107 @@ export function insertVia(
   vias: Via[],
   line: LatLng[],
   grab: LatLng,
-  via: { id: string; at: LatLng },
+  via: Omit<Via, "after">,
 ): Via[] {
-  if (!stops.length) return vias;
   const way = waypointsOf(stops, vias);
+  if (!way.length) return [{ ...via, after: "" }];
   const from = locateOnLine(grab, line).atKm;
   let i = 0;
   // The last waypoint stays last, however far the point is.
-  while (i + 1 < way.length - 1 && locateOnLine(way[i + 1].at, line).atKm <= from) i++;
+  while (i + 1 < way.length - 1 && locateOnLine((way[i + 1].stop ?? way[i + 1].via!).at, line).atKm <= from) i++;
   const prev = way[i];
-  if (prev.stopId) return [{ ...via, after: prev.stopId }, ...vias];
-  const k = vias.findIndex((v) => v.id === prev.viaId);
+  if (prev.stop) return [{ ...via, after: prev.stop.id }, ...vias];
+  const k = vias.indexOf(prev.via!);
   return [...vias.slice(0, k + 1), { ...via, after: vias[k].after }, ...vias.slice(k + 1)];
 }
 
-const ROUTES_KEY = "parking-map-routes";
-const ROUTES_KEPT = 30;
+/** Id of the truck's own position among the route's stops. */
+export const HERE = "here";
 
-type SavedRoute = { trip: string; vias: Via[] };
-
-const readRoutes = (): SavedRoute[] => {
-  try {
-    const list: unknown = JSON.parse(localStorage.getItem(ROUTES_KEY) ?? "[]");
-    return Array.isArray(list) ? (list as SavedRoute[]) : [];
-  } catch {
-    return [];
-  }
-};
-
-/** The route changed by hand for this trip, kept in this browser. */
-export const loadVias = (trip: string): Via[] =>
-  readRoutes().find((r) => r.trip === trip)?.vias ?? [];
-
-export function storeVias(trip: string, vias: Via[]) {
-  const rest = readRoutes().filter((r) => r.trip !== trip);
-  try {
-    localStorage.setItem(
-      ROUTES_KEY,
-      JSON.stringify([...(vias.length ? [{ trip, vias }] : []), ...rest].slice(0, ROUTES_KEPT)),
-    );
-  } catch {
-    // Storage is full or blocked: the route lives until the window closes.
-  }
+/**
+ * The stop a truck goes to next, as far as we know: with the load on, the
+ * first one after the last loading. The dispatcher can pick another.
+ */
+export function nextStopId(stops: { id: string; type: string }[], loaded: boolean): string | null {
+  const from = loaded ? stops.findLastIndex((s) => s.type === "LOADING") + 1 : 0;
+  return (stops[from] ?? stops.at(-1))?.id ?? null;
 }
+
+const KEPT = 30;
+
+/** Small notes of this browser, newest first: what was set by hand, per trip or truck. */
+function notes<T extends object>(key: string) {
+  type Note = T & { of: string };
+  const read = (): Note[] => {
+    try {
+      const list: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+      return Array.isArray(list) ? (list as Note[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  return {
+    get: (of: string): T | undefined => read().find((n) => n.of === of),
+    set: (of: string, value: T | null) => {
+      const rest = read().filter((n) => n.of !== of);
+      try {
+        localStorage.setItem(key, JSON.stringify([...(value ? [{ ...value, of }] : []), ...rest].slice(0, KEPT)));
+      } catch {
+        // Storage is full or blocked: it lives until the window closes.
+      }
+    },
+  };
+}
+
+/** The route changed by hand for a trip (the trip itself stays as it is). */
+export interface RouteNote {
+  vias: Via[];
+  /** Stops in another order. */
+  order?: string[];
+  /** Positions of stops that have none in the trip. */
+  placed?: Record<string, LatLng>;
+}
+
+const routes = notes<RouteNote>("parking-map-routes");
+export const loadRoute = (trip: string): RouteNote => routes.get(trip) ?? { vias: [] };
+export const storeRoute = (trip: string, r: RouteNote) =>
+  routes.set(trip, r.vias.length || r.order?.length || Object.keys(r.placed ?? {}).length ? r : null);
+
+/** What the road is chosen for (metres, metres, tonnes). */
+export interface Vehicle {
+  height: number;
+  length: number;
+  weight: number;
+  avoidFerries: boolean;
+}
+
+/** A tractor with a semi-trailer at the EU's legal limits. */
+export const DEFAULT_VEHICLE: Vehicle = { height: 4, length: 16.5, weight: 40, avoidFerries: false };
+/** Same limits as the server's. */
+export const VEHICLE_LIMITS = { height: [1.5, 5], length: [4, 30], weight: [1, 70] } as const;
+
+const vehicles = notes<Vehicle>("parking-map-trucks");
+export function loadVehicle(truck: string): Vehicle {
+  const v = vehicles.get(truck) ?? DEFAULT_VEHICLE;
+  return { height: v.height, length: v.length, weight: v.weight, avoidFerries: v.avoidFerries };
+}
+export const storeVehicle = (truck: string, v: Vehicle) => vehicles.set(truck, v);
+
+/** Where the dispatcher said the truck is. */
+export interface TruckPosition {
+  at: LatLng;
+  /** When it was entered (ms). */
+  time: number;
+  /** The stop it goes to; null = not chosen. */
+  next: string | null;
+}
+
+/** After this a truck is surely somewhere else. */
+const POSITION_HOURS = 12;
+const positions = notes<TruckPosition>("parking-map-positions");
+
+export function loadPosition(truck: string, now = Date.now()): TruckPosition | null {
+  const p = positions.get(truck);
+  return p && now - p.time < POSITION_HOURS * 3_600_000 ? { at: p.at, time: p.time, next: p.next } : null;
+}
+export const storePosition = (truck: string, p: TruckPosition | null) => positions.set(truck, p);
