@@ -11,6 +11,7 @@ import { useAuthStore } from "@/store/auth";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { TRIP_STATUS_CLASS } from "@/lib/status-tone";
+import { stageFields, TRIP_STAGES, type TripStage } from "@/lib/trip-stage";
 import {
   flattenInfinitePages,
   patchInfiniteMessage,
@@ -26,7 +27,8 @@ export type TripStatus =
   | "LOADED"
   | "DELIVERED";
 
-export type StopType = "LOADING" | "UNLOADING" | "WAYPOINT";
+// PARKING / CROSSING came with the planner (see lib/stop-types).
+export type StopType = "LOADING" | "UNLOADING" | "WAYPOINT" | "PARKING" | "CROSSING";
 
 export const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
   ASSIGNED: "Assigned",
@@ -37,24 +39,13 @@ export const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
   DELIVERED: "Delivered",
 };
 
-/** Ordered status keys — iterate this for selects instead of Object.keys
- *  (avoids depending on the label record once labels move to i18n). */
-export const TRIP_STATUS_KEYS: TripStatus[] = [
-  "ASSIGNED",
-  "ACCEPTED",
-  "ON_WAY",
-  "ON_SITE",
-  "LOADED",
-  "DELIVERED",
-];
-
-/** Badge colours per trip status — one colour per status, lib/status-tone. */
+/** Badge colours per trip stage — one colour per status, lib/status-tone. */
 export const TRIP_STATUS_COLORS = Object.fromEntries(
-  TRIP_STATUS_KEYS.map((status) => [
-    status,
-    `${TRIP_STATUS_CLASS[status]} rounded-full font-semibold`,
+  TRIP_STAGES.map((stage) => [
+    stage,
+    `${TRIP_STATUS_CLASS[stage]} rounded-full font-semibold`,
   ]),
-) as Record<TripStatus, string>;
+) as Record<TripStage, string>;
 
 export interface TripStop {
   id: string;
@@ -68,6 +59,7 @@ export interface TripStop {
   windowDate: string | null; // "YYYY-MM-DD"
   windowStart: string | null; // "HH:mm"
   windowEnd: string | null; // "HH:mm"
+  windowEndDate?: string | null; // "YYYY-MM-DD" when the window runs overnight
 }
 
 export interface TripDocument {
@@ -85,11 +77,15 @@ export interface Trip {
   id: string;
   title: string;
   status: TripStatus;
+  /** With ON_SITE: at the unloading place (else at loading) — lib/trip-stage. */
+  atUnloading?: boolean;
   truckId: string;
   driverId: string;
   managerId: string;
   companyId: string;
   notes: string | null;
+  /** Trip conditions (ADR, TEMPERATURE …), see lib/stop-types. */
+  conditions?: string[];
   orderNumber: string | null;
   createdAt: string;
   updatedAt: string;
@@ -162,6 +158,7 @@ export interface StopFormData {
   windowDate?: string;
   windowStart?: string;
   windowEnd?: string;
+  windowEndDate?: string;
 }
 
 export interface CreateTripData {
@@ -169,6 +166,7 @@ export interface CreateTripData {
   driverId: string;
   truckId: string;
   notes?: string;
+  conditions?: string[];
   orderNumber?: string;
   stops?: StopFormData[];
   /** "Fill from order": same key again returns the trip already created. */
@@ -460,17 +458,17 @@ export function useUpdateTripStatus(truckId: string) {
   const queryClient = useQueryClient();
   const key = ["trips-by-truck", truckId];
   return useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: TripStatus }) => {
-      const res = await api.patch(`/trips/${id}/status`, { status });
+    mutationFn: async ({ id, stage }: { id: string; stage: TripStage }) => {
+      const res = await api.patch(`/trips/${id}/status`, stageFields(stage));
       return res.data as Trip;
     },
     // Optimistic — the badge re-colours and re-sections instantly instead of
     // waiting for the server round-trip.
-    onMutate: async ({ id, status }) => {
+    onMutate: async ({ id, stage }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const prev = queryClient.getQueryData<Trip[]>(key);
       queryClient.setQueryData<Trip[]>(key, (old) =>
-        old?.map((t) => (t.id === id ? { ...t, status } : t)),
+        old?.map((t) => (t.id === id ? { ...t, ...stageFields(stage) } : t)),
       );
       return { prev };
     },
@@ -493,6 +491,7 @@ export interface UpdateStopData {
   windowDate?: string;
   windowStart?: string;
   windowEnd?: string;
+  windowEndDate?: string;
 }
 
 export function useBroadcastToMyTrucks() {
@@ -536,6 +535,7 @@ export interface TargetTruckBusy {
     title: string;
     orderNumber: string | null;
     status: TripStatus;
+    atUnloading?: boolean;
     driverName: string;
   };
 }
@@ -592,16 +592,18 @@ export function useUpdateTripInfo(truckId: string) {
       id,
       title,
       notes,
+      conditions,
       orderNumber,
       stops,
     }: {
       id: string;
       title?: string;
       notes?: string;
+      conditions?: string[];
       orderNumber?: string;
       stops?: UpdateStopData[];
     }) => {
-      const res = await api.patch(`/trips/${id}/info`, { title, notes, orderNumber, stops });
+      const res = await api.patch(`/trips/${id}/info`, { title, notes, conditions, orderNumber, stops });
       return res.data as Trip;
     },
     onSuccess: () => {

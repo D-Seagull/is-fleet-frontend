@@ -13,6 +13,7 @@ import { truckHref } from "@/lib/truck-link";
 import { fullName } from "@/lib/format";
 import { LicensePlate } from "@/components/license-plate";
 import { StatusBadge } from "@/components/status-badge";
+import { tripStage } from "@/lib/trip-stage";
 
 // Per section — enough to find the one you meant, short enough to scan.
 const MAX_PER_GROUP = 5;
@@ -197,8 +198,8 @@ function SearchResults({
                   {tTrips("deletedBadge")}
                 </span>
               ) : (
-                <StatusBadge status={tr.status}>
-                  {tTripStatus(tr.status)}
+                <StatusBadge status={tripStage(tr)}>
+                  {tTripStatus(tripStage(tr))}
                 </StatusBadge>
               )}
             </CommandPrimitive.Item>

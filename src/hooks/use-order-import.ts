@@ -24,6 +24,8 @@ export interface OrderFinance {
   loadedKm: number | null;
   emptyKm: number | null;
   tolls: number | null;
+  /** What the client pays (subcontracted trips; freightRate goes to the carrier). */
+  salePrice?: number | null;
 }
 
 export interface TripFinanceData extends OrderFinance {
@@ -34,6 +36,8 @@ export interface TripFinanceData extends OrderFinance {
 export interface OrderDraft {
   orderNumber: string | null;
   notes: string | null;
+  /** Trip conditions the order states (ADR, TEMPERATURE …). */
+  conditions?: string[];
   stops: OrderDraftStop[];
   finance: OrderFinance;
   warnings: string[];

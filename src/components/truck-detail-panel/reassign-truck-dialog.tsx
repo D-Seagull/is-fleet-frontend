@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { StatusDot } from "@/components/status-dot";
 import { useTrucks } from "@/hooks/use-trucks";
+import { tripStage } from "@/lib/trip-stage";
 import {
   useAssignTruck,
   type TargetTruckBusy,
@@ -63,6 +64,11 @@ function readMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+/** What the dialog needs of the trip (the planner board has no full Trip). */
+export type ReassignTrip = Pick<Trip, "id" | "title"> & {
+  truck?: { id: string; plate: string } | null;
+};
+
 /**
  * Перепризначення рейсу на іншу вантажівку. Водій їде разом з машиною,
  * менеджер лишається той самий і зберігає всю переписку; попередній водій
@@ -74,10 +80,14 @@ function readMessage(error: unknown, fallback: string): string {
  */
 export function ReassignTruckDialog({
   trip,
+  initialTarget,
   open,
   onOpenChange,
 }: {
-  trip: Trip;
+  trip: ReassignTrip;
+  /** Truck already picked (the planner: a card dropped on another truck) —
+   *  selected, and the list narrowed to it. */
+  initialTarget?: { id: string; plate: string };
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -87,8 +97,8 @@ export function ReassignTruckDialog({
   const { data: trucks, isLoading } = useTrucks();
   const assignTruck = useAssignTruck();
 
-  const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState(initialTarget?.plate ?? "");
+  const [selectedId, setSelectedId] = useState<string | null>(initialTarget?.id ?? null);
   const [conflict, setConflict] = useState<TargetTruckBusy | null>(null);
   // Третій крок конфлікту: обрати машину для зустрічного рейсу (REASSIGN).
   const [pickingThird, setPickingThird] = useState(false);
@@ -311,7 +321,7 @@ export function ReassignTruckDialog({
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {conflict.trip.driverName || "—"} ·{" "}
-                {tStatus(conflict.trip.status)}
+                {tStatus(tripStage(conflict.trip))}
               </p>
             </div>
 

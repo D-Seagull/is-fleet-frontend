@@ -36,7 +36,12 @@ export interface Truck {
   } | null;
   truckNotes: { content: string; createdAt: string }[];
   /** Активний тріп (не DELIVERED), якщо є. Повертається лише з /trucks/my. */
-  trips?: { id: string; status: TripStatus; orderNumber?: string | null }[];
+  trips?: {
+    id: string;
+    status: TripStatus;
+    atUnloading?: boolean;
+    orderNumber?: string | null;
+  }[];
   /** Newest chat message/file the caller can read (/trucks/my only); null = none. */
   lastMessageAt?: string | null;
 }

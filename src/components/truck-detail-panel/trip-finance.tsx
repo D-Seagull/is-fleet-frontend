@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import {
   useSaveTripFinance,
   useTripFinance,
@@ -21,6 +22,7 @@ export interface FinanceFormData {
   loadedKm: string;
   emptyKm: string;
   tolls: string;
+  salePrice: string;
 }
 
 export const emptyFinance = (): FinanceFormData => ({
@@ -29,6 +31,7 @@ export const emptyFinance = (): FinanceFormData => ({
   loadedKm: "",
   emptyKm: "",
   tolls: "",
+  salePrice: "",
 });
 
 const str = (v: number | null | undefined) =>
@@ -43,6 +46,7 @@ export function financeToForm(
     loadedKm: str(f?.loadedKm),
     emptyKm: str(f?.emptyKm),
     tolls: str(f?.tolls),
+    salePrice: str(f?.salePrice),
   };
 }
 
@@ -63,18 +67,56 @@ export function financePayload(f: FinanceFormData): OrderFinance {
     loadedKm: num(f.loadedKm, true),
     emptyKm: num(f.emptyKm, true),
     tolls: num(f.tolls),
+    salePrice: num(f.salePrice),
   };
 }
 
 /** Anything worth saving (a currency alone is not). */
 export function hasFinance(f: FinanceFormData): boolean {
   const p = financePayload(f);
-  return [p.freightRate, p.loadedKm, p.emptyKm, p.tolls].some(
+  return [p.freightRate, p.loadedKm, p.emptyKm, p.tolls, p.salePrice].some(
     (v) => v !== null,
   );
 }
 
-/** Freight / km / tolls inputs, with the "managers only" mark. */
+/** Sale price − carrier rate, when both are set (same currency). */
+export function margin(f: Pick<OrderFinance, "freightRate" | "salePrice">): number | null {
+  if (f.salePrice == null || f.freightRate == null) return null;
+  return Math.round((f.salePrice - f.freightRate) * 100) / 100;
+}
+
+/** A labelled input with its unit inside, on the right ("EUR", "км"). */
+function Field({
+  label,
+  unit,
+  children,
+}: {
+  label: string;
+  unit?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="truncate text-[11px] text-muted-foreground" title={label}>
+        {label}
+      </span>
+      <span className="relative flex">
+        {children}
+        {unit && (
+          <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground">
+            {unit}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+/**
+ * Money and distance of a trip, two even rows: prices (carrier rate with its
+ * currency, sale price, margin) and kilometres + tolls. Three columns where
+ * the box is wide enough, one under another in a narrow side column.
+ */
 export function FinanceFields({
   value,
   onChange,
@@ -86,67 +128,76 @@ export function FinanceFields({
   const set =
     (key: keyof FinanceFormData) => (e: React.ChangeEvent<HTMLInputElement>) =>
       onChange({ ...value, [key]: e.target.value });
+  const cur = value.currency.trim().toUpperCase();
+  const num = "h-9 pr-12 text-right tabular-nums";
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+    <div className="@container flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Label>{t("title")}</Label>
         <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Lock className="h-3 w-3" />
           {t("managersOnly")}
         </span>
+        {/* One currency for every amount of the trip. */}
+        <label className="ml-auto flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          {t("currency")}
+          <Input
+            className="h-7 w-14 px-1 text-center text-xs uppercase"
+            maxLength={3}
+            value={value.currency}
+            onChange={set("currency")}
+          />
+        </label>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_1.5fr]">
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] text-muted-foreground">
-            {t("freightRate")}
-          </span>
-          <div className="flex gap-1">
-            <Input
-              inputMode="decimal"
-              value={value.freightRate}
-              onChange={set("freightRate")}
-              placeholder="1451.30"
-            />
-            <Input
-              className="w-16 uppercase"
-              maxLength={3}
-              value={value.currency}
-              onChange={set("currency")}
-              aria-label={t("currency")}
-            />
-          </div>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] text-muted-foreground">
-            {t("loadedKm")}
-          </span>
-          <Input
-            inputMode="numeric"
-            value={value.loadedKm}
-            onChange={set("loadedKm")}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] text-muted-foreground">
-            {t("emptyKm")}
-          </span>
-          <Input
-            inputMode="numeric"
-            value={value.emptyKm}
-            onChange={set("emptyKm")}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] text-muted-foreground">
-            {t("tolls")}
-          </span>
-          <Input
-            inputMode="decimal"
-            value={value.tolls}
-            onChange={set("tolls")}
-          />
-        </div>
+
+      <div className="grid grid-cols-1 gap-2 @xs:grid-cols-3">
+        <Field label={t("freightRate")} unit={cur}>
+          <Input inputMode="decimal" className={num} value={value.freightRate} onChange={set("freightRate")} />
+        </Field>
+        <Field label={t("salePrice")} unit={cur}>
+          <Input inputMode="decimal" className={num} value={value.salePrice} onChange={set("salePrice")} />
+        </Field>
+        <MarginBox value={value} />
       </div>
+
+      <div className="grid grid-cols-1 gap-2 @xs:grid-cols-3">
+        <Field label={t("loadedKm")} unit={t("km")}>
+          <Input inputMode="numeric" className={num} value={value.loadedKm} onChange={set("loadedKm")} />
+        </Field>
+        <Field label={t("emptyKm")} unit={t("km")}>
+          <Input inputMode="numeric" className={num} value={value.emptyKm} onChange={set("emptyKm")} />
+        </Field>
+        <Field label={t("tolls")} unit={cur}>
+          <Input inputMode="decimal" className={num} value={value.tolls} onChange={set("tolls")} />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+/** The margin as a read-only box the size of an input (hint while not known). */
+function MarginBox({ value }: { value: FinanceFormData }) {
+  const t = useTranslations("truckPanel.finance");
+  const locale = useLocale();
+  const m = margin(financePayload(value));
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="truncate text-[11px] text-muted-foreground">{t("margin")}</span>
+      <span
+        title={m === null ? t("salePriceHint") : undefined}
+        className={cn(
+          "flex h-9 items-center justify-end rounded-md border border-dashed px-3 text-sm tabular-nums",
+          m === null
+            ? "text-muted-foreground"
+            : m < 0
+              ? "border-red-500/40 bg-red-500/5 font-semibold text-red-600 dark:text-red-400"
+              : "border-emerald-500/40 bg-emerald-500/5 font-semibold text-emerald-700 dark:text-emerald-400",
+        )}
+      >
+        {m === null
+          ? "—"
+          : `${m.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${value.currency.trim().toUpperCase()}`}
+      </span>
     </div>
   );
 }
@@ -173,6 +224,11 @@ function summary(
     parts.push(km.join(" + "));
   }
   if (f.tolls !== null) parts.push(t("tollsValue", { value: money(f.tolls) }));
+  if (f.salePrice != null) {
+    parts.push(t("saleValue", { value: money(f.salePrice) }));
+    const m = margin(f);
+    if (m !== null) parts.push(t("marginValue", { value: money(m), currency: f.currency ?? "" }));
+  }
   return parts.join(" · ");
 }
 

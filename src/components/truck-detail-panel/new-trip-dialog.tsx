@@ -39,6 +39,8 @@ import {
   type StopRowData,
 } from "./stop-row";
 import { extractPostcodeCity } from "./utils";
+import { ConditionsPicker } from "./conditions";
+import { hasStopName, overnightEndDate } from "@/lib/stop-types";
 import {
   useOrderImportStatus,
   uploadTripOrder,
@@ -82,6 +84,7 @@ function draftToStops(draft: OrderDraft): StopRowData[] {
     windowDate: s.windowDate ?? "",
     windowStart: s.windowStart ?? "",
     windowEnd: s.windowEnd ?? "",
+    windowEndDate: "",
     page: s.page,
     review: s.needsReview ? { note: s.reviewNote, page: s.page } : null,
   }));
@@ -92,13 +95,14 @@ export function buildStopsPayload(stops: StopRowData[]): StopFormData[] {
   return stops.map((s, i) => ({
     type: s.type,
     order: i,
-    name: s.type === "WAYPOINT" ? s.name || undefined : undefined,
+    name: hasStopName(s.type) ? s.name || undefined : undefined,
     address: s.address || undefined,
     ref: s.ref || undefined,
     coords: s.coords || undefined,
     windowDate: s.windowDate || undefined,
     windowStart: s.windowStart || undefined,
     windowEnd: s.windowEnd || undefined,
+    windowEndDate: overnightEndDate(s),
   }));
 }
 
@@ -106,14 +110,26 @@ export function NewTripDialog({
   truckId,
   defaultDriverId,
   onCreated,
+  open: openProp,
+  onOpenChange,
+  showTrigger = true,
 }: {
   truckId: string;
   defaultDriverId?: string | null;
   onCreated?: (trip: Trip) => void;
+  /** Controlled from outside (the planner opens it on a drop); else its own button. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
 }) {
   const t = useTranslations("truckPanel.newTrip");
   const locale = useLocale();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (v: boolean) => {
+    if (openProp === undefined) setOpenState(v);
+    onOpenChange?.(v);
+  };
   const { data: drivers } = useDrivers();
   const createTrip = useCreateTrip();
   const { data: importStatus } = useOrderImportStatus();
@@ -128,6 +144,7 @@ export function NewTripDialog({
   const [tripName, setTripName] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
   const [notes, setNotes] = useState("");
+  const [conditions, setConditions] = useState<string[]>([]);
   const [finance, setFinance] = useState<FinanceFormData>(emptyFinance());
   const [stops, setStops] = useState<StopRowData[]>([
     emptyStop("LOADING"),
@@ -156,6 +173,7 @@ export function NewTripDialog({
         setTripName(draft.tripName ?? "");
         setOrderNumber(draft.orderNumber ?? "");
         setNotes(draft.notes ?? "");
+        setConditions(Array.isArray(draft.conditions) ? draft.conditions : []);
         setFinance({ ...emptyFinance(), ...(draft.finance ?? {}) });
         // spread over emptyStop() so старі чернетки (без type/name або з двома
         // окремими списками) отримають дефолти нового формату.
@@ -190,6 +208,7 @@ export function NewTripDialog({
         setTripName("");
         setOrderNumber("");
         setNotes("");
+        setConditions([]);
         setFinance(emptyFinance());
         setStops([emptyStop("LOADING"), emptyStop("UNLOADING")]);
         isNameEdited.current = false;
@@ -214,6 +233,7 @@ export function NewTripDialog({
         tripName,
         orderNumber,
         notes,
+        conditions,
         finance,
         stops,
         isNameEdited: isNameEdited.current,
@@ -221,11 +241,12 @@ export function NewTripDialog({
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [driverId, tripName, orderNumber, notes, finance, stops, importKey, open]);
+  }, [driverId, tripName, orderNumber, notes, conditions, finance, stops, importKey, open]);
 
   function applyOrderDraft(draft: OrderDraft, source: OrderSourceInput) {
     if (draft.orderNumber) setOrderNumber(draft.orderNumber);
     if (draft.notes) setNotes(draft.notes);
+    if (draft.conditions?.length) setConditions(draft.conditions);
     if (draft.finance) {
       const f = financeToForm(draft.finance);
       if (hasFinance(f)) setFinance(f);
@@ -261,6 +282,7 @@ export function NewTripDialog({
     setTripName("");
     setOrderNumber("");
     setNotes("");
+    setConditions([]);
     setFinance(emptyFinance());
     setStops([emptyStop("LOADING"), emptyStop("UNLOADING")]);
     isNameEdited.current = false;
@@ -322,6 +344,7 @@ export function NewTripDialog({
       driverId,
       truckId,
       notes: notes || undefined,
+      conditions,
       orderNumber: orderNumber || undefined,
       stops: buildStopsPayload(stops),
       importKey: importKey ?? undefined,
@@ -359,12 +382,14 @@ export function NewTripDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="h-[42px] rounded-full px-5 font-semibold">
-          <Plus className="h-4 w-4" />
-          {t("button")}
-        </Button>
-      </DialogTrigger>
+      {showTrigger && (
+        <DialogTrigger asChild>
+          <Button className="h-[42px] rounded-full px-5 font-semibold">
+            <Plus className="h-4 w-4" />
+            {t("button")}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent
         className={
           orderSource
@@ -481,6 +506,8 @@ export function NewTripDialog({
                 onInsert={(type) => insertStop(stops.length, type)}
               />
             </div>
+
+            <ConditionsPicker value={conditions} onChange={setConditions} />
 
             <div className="flex flex-col gap-2">
               <Label>{t("notesLabel")}</Label>

@@ -7,10 +7,18 @@ export function formatStopWindow(stop: {
   windowDate: string | null;
   windowStart: string | null;
   windowEnd: string | null;
+  windowEndDate?: string | null;
 }): string {
   const start = stop.windowStart && stop.windowStart !== "00:00" ? stop.windowStart : "";
   const endRaw = stop.windowEnd && stop.windowEnd !== "00:00" ? stop.windowEnd : "";
   const end = endRaw && endRaw !== start ? endRaw : "";
+  // Overnight (a parking 18:00 → 06:00 next day): both dates.
+  if (end && stop.windowEndDate && stop.windowEndDate !== stop.windowDate) {
+    const from = [stop.windowDate ? formatWindowDate(stop.windowDate) : "", start]
+      .filter(Boolean)
+      .join(" ");
+    return `${from} – ${formatWindowDate(stop.windowEndDate)} ${end}`;
+  }
   const time = [start, end].filter(Boolean).join("–");
   const date = stop.windowDate ? formatWindowDate(stop.windowDate) : "";
   if (!time) return date; // a day without hours still tells when
@@ -40,6 +48,10 @@ const PROGRESS_RANK: Record<string, number> = {
   ACCEPTED: 2,
   ASSIGNED: 1,
 };
+function progressRank(trip: { status: string; atUnloading?: boolean }): number {
+  if (trip.status === "ON_SITE" && trip.atUnloading) return 6;
+  return PROGRESS_RANK[trip.status] ?? 0;
+}
 
 /**
  * The truck's trip in progress — mirrors the backend's `trip-order.ts`:
@@ -48,15 +60,19 @@ const PROGRESS_RANK: Record<string, number> = {
  * В черзі; its chat can still be opened).
  */
 export function currentTrip<
-  T extends { status: string; createdAt: string; deletedAt?: string | null },
+  T extends {
+    status: string;
+    atUnloading?: boolean;
+    createdAt: string;
+    deletedAt?: string | null;
+  },
 >(trips: T[] | undefined): T | null {
   // A deleted trip is never the current one.
   const open = (trips ?? []).filter(
     (tr) => tr.status !== "DELIVERED" && !tr.deletedAt,
   );
   open.sort((a, b) => {
-    const byStatus =
-      (PROGRESS_RANK[b.status] ?? 0) - (PROGRESS_RANK[a.status] ?? 0);
+    const byStatus = progressRank(b) - progressRank(a);
     if (byStatus !== 0) return byStatus;
     return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
   });

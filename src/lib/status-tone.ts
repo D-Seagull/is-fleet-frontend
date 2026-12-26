@@ -1,4 +1,4 @@
-import type { TripStatus } from "@/hooks/use-trips";
+import type { TripStage } from "@/lib/trip-stage";
 
 /**
  * Tones for marks that aren't a trip status (notes as amber chips …). Colours
@@ -21,11 +21,12 @@ export const TONE_CLASS: Record<StatusTone, string> = {
  * decides a trip status's colour on the web; `-400` text in dark mode keeps
  * the hue readable on graphite.
  */
-export const TRIP_STATUS_CLASS: Record<TripStatus | "NONE", string> = {
+export const TRIP_STATUS_CLASS: Record<TripStage | "NONE", string> = {
   ASSIGNED: "bg-blue-500/12 text-blue-600 border-blue-500/30 dark:text-blue-400",
   ACCEPTED: "bg-green-500/12 text-green-700 border-green-500/30 dark:text-green-400",
   ON_WAY: "bg-yellow-500/15 text-yellow-700 border-yellow-500/35 dark:text-yellow-400",
   ON_SITE: "bg-orange-500/12 text-orange-700 border-orange-500/30 dark:text-orange-400",
+  ON_SITE_UNLOADING: "bg-orange-500/12 text-orange-700 border-orange-500/30 dark:text-orange-400",
   LOADED: "bg-purple-500/12 text-purple-600 border-purple-500/30 dark:text-purple-400",
   DELIVERED: "bg-cyan-500/12 text-cyan-700 border-cyan-500/30 dark:text-cyan-400",
   // No trip on the truck («Вільна» / «Без рейсу») — neutral slate, its own hue.
@@ -33,11 +34,12 @@ export const TRIP_STATUS_CLASS: Record<TripStatus | "NONE", string> = {
 };
 
 /** Left stripe of a truck card / row in its status colour (repair → red). */
-export const STATUS_STRIPE_CLASS: Record<TripStatus | "NONE" | "REPAIR", string> = {
+export const STATUS_STRIPE_CLASS: Record<TripStage | "NONE" | "REPAIR", string> = {
   ASSIGNED: "border-l-4 border-l-blue-500",
   ACCEPTED: "border-l-4 border-l-green-500",
   ON_WAY: "border-l-4 border-l-yellow-500",
   ON_SITE: "border-l-4 border-l-orange-500",
+  ON_SITE_UNLOADING: "border-l-4 border-l-orange-500",
   LOADED: "border-l-4 border-l-purple-500",
   DELIVERED: "border-l-4 border-l-cyan-500",
   NONE: "border-l-4 border-l-slate-400",

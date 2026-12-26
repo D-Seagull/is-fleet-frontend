@@ -11,6 +11,7 @@ import { truckHref } from "@/lib/truck-link";
 import { showMessageNotification } from "@/lib/desktop-notify";
 import { cn } from "@/lib/utils";
 import type { TripStatus } from "@/hooks/use-trips";
+import { tripStage, type TripStage } from "@/lib/trip-stage";
 
 /** Payload of the backend's `tripStatusNotice` socket event. */
 interface TripStatusNotice {
@@ -21,14 +22,16 @@ interface TripStatusNotice {
   plate: string;
   driverName: string;
   status: TripStatus;
+  atUnloading?: boolean;
 }
 
 // Solid banner colors, same hues as the status badges (TRIP_STATUS_COLORS).
-const BANNER_BG: Record<TripStatus, string> = {
+const BANNER_BG: Record<TripStage, string> = {
   ASSIGNED: "bg-blue-600",
   ACCEPTED: "bg-emerald-600",
   ON_WAY: "bg-yellow-600",
   ON_SITE: "bg-orange-600",
+  ON_SITE_UNLOADING: "bg-orange-600",
   LOADED: "bg-purple-600",
   DELIVERED: "bg-gray-600",
 };
@@ -53,7 +56,7 @@ export function TripStatusNotices() {
       const line =
         n.kind === "NOT_DEPARTED"
           ? t("tripNotDeparted", { name: n.driverName })
-          : `${n.driverName ? `${n.driverName}: ` : ""}${tStatus(n.status)}`;
+          : `${n.driverName ? `${n.driverName}: ` : ""}${tStatus(tripStage(n))}`;
       const open = () => router.push(truckHref(queryClient, n.truckId));
 
       toast.custom(
@@ -67,7 +70,7 @@ export function TripStatusNotices() {
             }}
             className={cn(
               "flex w-[356px] max-w-[calc(100vw-2rem)] cursor-pointer items-center gap-3 rounded-lg px-4 py-3 text-white shadow-lg",
-              n.kind === "NOT_DEPARTED" ? "bg-red-600" : BANNER_BG[n.status],
+              n.kind === "NOT_DEPARTED" ? "bg-red-600" : BANNER_BG[tripStage(n)],
             )}
           >
             {n.kind === "NOT_DEPARTED" ? (

@@ -141,9 +141,10 @@ export function useCreateManager() {
 }
 
 // Можуть бути призначені менеджерами (MANAGER + TEAMLEAD)
-export function useAssignableManagers() {
+export function useAssignableManagers(enabled = true) {
   return useQuery<Manager[]>({
     queryKey: ["assignable-managers"],
+    enabled,
     queryFn: async () => {
       const res = await api.get("/users");
       return (res.data as Manager[]).filter(

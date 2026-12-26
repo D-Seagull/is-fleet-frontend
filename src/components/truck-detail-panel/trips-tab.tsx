@@ -38,12 +38,11 @@ import {
   useRestoreTrip,
   tripLoadingDate,
   TRIP_STATUS_COLORS,
-  TRIP_STATUS_KEYS,
   type Trip,
-  type TripStatus,
 } from "@/hooks/use-trips";
 import { useAuthStore } from "@/store/auth";
 import { useConfirm } from "@/components/confirm-dialog";
+import { TRIP_STAGES, tripStage, type TripStage } from "@/lib/trip-stage";
 import { currentTrip, shortenTripTitle } from "./utils";
 import { NewTripDialog } from "./new-trip-dialog";
 import { TripAttachmentsContent } from "./trip-attachments-content";
@@ -204,21 +203,21 @@ function TripCard({
             </Badge>
           ) : (
           <Select
-            value={trip.status}
+            value={tripStage(trip)}
             onValueChange={(v) =>
-              updateStatus.mutate({ id: trip.id, status: v as TripStatus })
+              updateStatus.mutate({ id: trip.id, stage: v as TripStage })
             }
           >
             <SelectTrigger className="h-7 w-auto min-w-[110px] shrink-0 gap-1.5 text-xs border-0 px-2 shadow-none focus:ring-0">
               <Badge
                 variant="outline"
-                className={cn("whitespace-nowrap", TRIP_STATUS_COLORS[trip.status])}
+                className={cn("whitespace-nowrap", TRIP_STATUS_COLORS[tripStage(trip)])}
               >
-                {tStatus(trip.status)}
+                {tStatus(tripStage(trip))}
               </Badge>
             </SelectTrigger>
             <SelectContent>
-              {TRIP_STATUS_KEYS.map((s) => (
+              {TRIP_STAGES.map((s) => (
                 <SelectItem key={s} value={s}>
                   {tStatus(s)}
                 </SelectItem>
