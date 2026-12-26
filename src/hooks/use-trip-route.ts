@@ -7,6 +7,7 @@ import { useTruckRoute } from "@/hooks/use-road-places";
 import { stopLabel } from "@/lib/stop-types";
 import {
   HERE,
+  anchorVias,
   applyOrder,
   formatCoords,
   fromWaypoints,
@@ -31,6 +32,9 @@ import {
 export type RouteStop = Omit<MapStop, "at"> & { at: LatLng | null };
 export type RouteRow = Waypoint<RouteStop>;
 
+/** The same after the trip is edited, unlike the id. */
+const addressKey = (s: TripStop | undefined) => (s?.address?.trim() ? `${s.type}:${s.address.trim()}` : null);
+
 const onMap = (s: RouteStop): s is MapStop => !!s.at;
 
 /**
@@ -53,12 +57,17 @@ export function useTripRoute({
   const tStop = useTranslations("common.stopType");
 
   const truckKey = truckId ?? "free";
-  const tripKey = stops[0]?.id ?? truckKey;
-  const [note, setNoteState] = useState<RouteNote>(() => loadRoute(tripKey));
+  const tripKey = stops[0]?.tripId ?? truckKey;
+  /** Notes used to be kept by the first stop, whose id changes with each edit. */
+  const oldKey = stops[0]?.id;
+  const [note, setNoteState] = useState<RouteNote>(
+    () => loadRoute(tripKey) ?? (oldKey ? loadRoute(oldKey) : undefined) ?? { vias: [] },
+  );
   const setNote = (patch: Partial<RouteNote>) => {
     const next = { ...note, ...patch };
     setNoteState(next);
     storeRoute(tripKey, next);
+    if (oldKey) storeRoute(oldKey, { vias: [] });
   };
   const { placed } = note;
 
@@ -79,12 +88,6 @@ export function useTripRoute({
   const nextId = ordered.some((s) => s.id === position?.next) ? position!.next : nextStopId(ordered, loaded);
   const hereAt = position?.at;
 
-  const vias = useMemo(() => {
-    // Without stops the points are the route: it starts at the truck, if known.
-    if (!stops.length) return note.vias.map((v) => ({ ...v, after: hereAt ? HERE : "" }));
-    return hereAt ? note.vias.filter((v) => v.after) : note.vias;
-  }, [note.vias, stops.length, hereAt]);
-
   const { allStops, routeStops } = useMemo(() => {
     const allStops = ordered
       .map((s): RouteStop & { type: string } => ({
@@ -92,7 +95,7 @@ export function useTripRoute({
         type: s.type,
         mark: markOf(s),
         label: [stopLabel(s, tStop), s.address].filter(Boolean).join(" · "),
-        at: parseCoords(s.coords) ?? placed?.[s.id] ?? null,
+        at: parseCoords(s.coords) ?? placed?.[s.id] ?? placed?.[addressKey(s) ?? ""] ?? null,
       }))
       // A crossing without a place says nothing about the road.
       .filter((s) => s.at || s.type !== "CROSSING");
@@ -103,8 +106,15 @@ export function useTripRoute({
     return { allStops, routeStops: [here, ...allStops.slice(Math.max(0, from))] };
   }, [ordered, placed, tStop, t, hereAt, nextId]);
 
+  const vias = useMemo(() => {
+    // Without stops the points are the route: it starts at the truck, if known.
+    if (!allStops.length) return note.vias.map((v) => ({ ...v, after: hereAt ? HERE : "" }));
+    return anchorVias(allStops, note.vias, nextId, hereAt);
+  }, [note.vias, allStops, nextId, hereAt]);
+
   const mapStops = useMemo(() => routeStops.filter(onMap), [routeStops]);
   const rows = useMemo(() => waypointsOf(routeStops, vias), [routeStops, vias]);
+  const shownVias = useMemo(() => rows.flatMap((r) => r.via ?? []), [rows]);
   const at = useMemo(
     () => rows.map((r) => (r.stop ?? r.via)!.at).filter((p): p is LatLng => !!p),
     [rows],
@@ -124,7 +134,8 @@ export function useTripRoute({
     allStops,
     mapStops,
     missing: routeStops.filter((s) => !s.at),
-    vias,
+    /** Those on the present way; points behind the truck are only kept. */
+    vias: shownVias,
     rows,
     route,
     routing,
@@ -134,7 +145,10 @@ export function useTripRoute({
       (mapStops.length ? mapStops.map((s) => s.at) : at).map(([lat, lng]) => formatCoords({ lat, lng })).join() +
       !!route,
     /** Put a stop without coordinates on the map. */
-    place: (id: string, p: LatLng) => setNote({ placed: { ...placed, [id]: p } }),
+    place: (id: string, p: LatLng) => {
+      const byAddress = addressKey(stops.find((s) => s.id === id));
+      setNote({ placed: { ...placed, [id]: p, ...(byAddress && { [byAddress]: p }) } });
+    },
     /** The line was taken at `grab` and dropped at `p`; a new point is its own `grab`. */
     addVia: (grab: LatLng, p: LatLng, label?: string) =>
       setNote({ vias: insertVia(mapStops, vias, line, grab, { id: crypto.randomUUID(), at: p, label }) }),

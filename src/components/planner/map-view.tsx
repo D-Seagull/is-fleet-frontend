@@ -24,6 +24,7 @@ import type { BoardTruck } from "@/lib/planner";
 import { HERE, VEHICLE_LIMITS, addParking, formatCoords, removeParkingAt, type Vehicle } from "@/lib/road-places";
 
 const TRUCK_KEY = "planner.map.truck";
+const TRIP_KEY = "planner.map.trip";
 /** A route of its own, without a truck. */
 const NO_TRUCK = "";
 
@@ -52,7 +53,7 @@ export function MapView({
       (a, b) =>
         Number(b.id === truck?.trip?.id) - Number(a.id === truck?.trip?.id) || a.createdAt.localeCompare(b.createdAt),
     );
-  const [tripId, setTripId] = useState<string | null>(null);
+  const [tripId, setTripId] = useState<string | null>(() => localStorage.getItem(TRIP_KEY));
   const current = open.find((x) => x.id === tripId) ?? open[0];
   const stops = useMemo(() => [...(current?.stops ?? [])].sort((a, b) => a.order - b.order), [current]);
 
@@ -80,7 +81,10 @@ export function MapView({
             className={selectClass}
             aria-label={t("trip")}
             value={current.id}
-            onChange={(e) => setTripId(e.target.value)}
+            onChange={(e) => {
+              setTripId(e.target.value);
+              localStorage.setItem(TRIP_KEY, e.target.value);
+            }}
           >
             {open.map((x) => (
               <option key={x.id} value={x.id}>

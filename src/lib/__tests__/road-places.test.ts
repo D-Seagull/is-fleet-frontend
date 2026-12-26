@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { emptyParking, type SavedParking } from "@/lib/day-plan";
 import {
+  HERE,
+  anchorVias,
   applyOrder,
   fromWaypoints,
   DEFAULT_FILTER,
@@ -175,6 +177,23 @@ describe("the route changed by hand", () => {
     waypointsOf(stops, vias).map((w) => (w.stop ?? w.via)!.id);
   const add = (vias: Parameters<typeof waypointsOf>[1], id: string, lng: number, at: LatLng = [52.3, lng]) =>
     insertVia(stops, vias, line, [52, lng], { id, at });
+
+  it("keeps the points when the truck's position is gone or the trip was edited", () => {
+    const via = (id: string, lng: number, after: string) => ({ id, at: [52, lng] as LatLng, after });
+    const shown = (list: ReturnType<typeof anchorVias>) => ids(list);
+    // Put in after the truck, whose position is too old by now.
+    expect(shown(anchorVias(stops, [via("v", 11.5, HERE)], "c", null))).toEqual(["a", "b", "v", "c"]);
+    expect(shown(anchorVias(stops, [via("v", 9, HERE)], "a", null))).toEqual(["v", "a", "b", "c"]);
+    // The stops have new ids after an edit.
+    expect(shown(anchorVias(stops, [via("v", 11.5, "old2"), via("w", 10.5, "old1")], "a", null))).toEqual(
+      ["a", "w", "b", "v", "c"],
+    );
+    // The position entered again: what is ahead stays, what is behind goes.
+    const again = anchorVias(stops, [via("v", 11.2, "b"), via("w", 11.7, "b")], "c", [52, 11.4]);
+    expect(again.filter((v) => v.after === HERE).map((v) => v.id)).toEqual(["w"]);
+    // Nothing is lost while no stop is on the map.
+    expect(anchorVias([{ id: "x", at: null }], [via("v", 11, "old")], "x", null)).toHaveLength(1);
+  });
 
   it("puts a point between the waypoints around the place it was pulled from", () => {
     let vias = add([], "v2", 11.5);

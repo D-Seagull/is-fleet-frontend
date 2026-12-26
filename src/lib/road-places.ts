@@ -333,7 +333,42 @@ export function nextStopId(stops: { id: string; type: string }[], loaded: boolea
   return (stops[from] ?? stops.at(-1))?.id ?? null;
 }
 
-const KEPT = 30;
+/**
+ * The dispatcher's points put back where they belong when what they hung on is
+ * gone: editing a trip gives its stops new ids, and the truck's position is
+ * forgotten after some hours (or entered anew).
+ */
+export function anchorVias(
+  stops: { id: string; at: LatLng | null }[],
+  vias: Via[],
+  /** The stop the truck goes to. */
+  nextId: string | null,
+  here: LatLng | null | undefined,
+): Via[] {
+  const known = (v: Via) => !v.after || v.after === HERE || stops.some((s) => s.id === v.after);
+  const onMap = stops.flatMap((s) => (s.at ? [{ id: s.id, at: s.at }] : []));
+  const line = onMap.map((s) => s.at);
+  const all = vias
+    .filter((v) => !known(v))
+    .reduce(
+      (list, { id, at, label }) =>
+        onMap.length ? insertVia(onMap, list, line, at, { id, at, label }) : [...list, { id, at, label, after: "" }],
+      vias.filter(known),
+    );
+
+  const next = stops.findIndex((s) => s.id === nextId);
+  const before = stops[next - 1]?.id ?? "";
+  if (!here) return all.map((v) => (v.after === HERE ? { ...v, after: before } : v));
+  // On the truck's present leg: the points still ahead of it stay on the way.
+  const goal = stops[next]?.at;
+  const toGoal = (p: LatLng) => locateOnLine(p, [goal!]).offKm;
+  return all.flatMap((v) => {
+    if (v.after === before && (!goal || toGoal(v.at) < toGoal(here))) return [{ ...v, after: HERE }];
+    return v.after ? [v] : [];
+  });
+}
+
+const KEPT = 100;
 
 /** Small notes of this browser, newest first: what was set by hand, per trip or truck. */
 function notes<T extends object>(key: string) {
@@ -364,12 +399,12 @@ export interface RouteNote {
   vias: Via[];
   /** Stops in another order. */
   order?: string[];
-  /** Positions of stops that have none in the trip. */
+  /** Positions of stops that have none in the trip, by id and by address. */
   placed?: Record<string, LatLng>;
 }
 
 const routes = notes<RouteNote>("parking-map-routes");
-export const loadRoute = (trip: string): RouteNote => routes.get(trip) ?? { vias: [] };
+export const loadRoute = (trip: string): RouteNote | undefined => routes.get(trip);
 export const storeRoute = (trip: string, r: RouteNote) =>
   routes.set(trip, r.vias.length || r.order?.length || Object.keys(r.placed ?? {}).length ? r : null);
 
