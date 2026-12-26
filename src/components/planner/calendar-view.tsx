@@ -48,7 +48,7 @@ import {
 } from "@/components/planner/calendar-parts";
 import { IdleBadge } from "@/components/planner/idle-badge";
 import { TruckStats } from "@/components/planner/manager-picker";
-import { MemoButton } from "@/components/planner/truck-memo";
+import { MemoMark } from "@/components/planner/truck-memo";
 import { SmallTruckRow, type SmallView } from "@/components/planner/calendar-small-row";
 
 type Span = "queue" | 7 | 14 | 30 | "custom";
@@ -67,7 +67,7 @@ const DENSITIES = [
 const LAYOUT: Record<Density, { truckCol: number; day: number; minDays: number }> = {
   full: { truckCol: 170, day: 92, minDays: 7 },
   compact: { truckCol: 190, day: 62, minDays: 14 },
-  overview: { truckCol: 140, day: 32, minDays: 28 },
+  overview: { truckCol: 124, day: 32, minDays: 28 },
 };
 /** Remembered on this device. */
 const DENSITY_KEY = "planner.calendarDensity";
@@ -99,7 +99,6 @@ export function CalendarView({
   canPlan,
   onOpenPlan,
   onOpenTask,
-  onOpenMemo,
   onReassign,
   onShift,
   onDeleteDraft,
@@ -116,7 +115,6 @@ export function CalendarView({
   canPlan: (truck: BoardTruck) => boolean;
   onOpenPlan: (truck: BoardTruck, date: string) => void;
   onOpenTask: (truck: BoardTruck, tripId: string) => void;
-  onOpenMemo: (truck: BoardTruck) => void;
   /** A trip dropped on another truck: the caller asks what to do. */
   onReassign: (trip: CalendarTrip, from: BoardTruck, to: BoardTruck) => void;
   /** A trip dropped on another day of its own row: `moved` has the new dates. */
@@ -290,7 +288,7 @@ export function CalendarView({
       : [{ group: null, trucks }];
     return shown.map(({ group, trucks: list }) => ({
       group,
-      rows: list.map((truck) => ({ truck, row: calendarRow(truck.id, days, trips, data?.plans ?? []) })),
+      rows: list.map((truck) => ({ truck, row: calendarRow(truck.id, days, trips, data?.plans ?? [], data?.memos) })),
     }));
   }, [trucks, groupsFor, folded, days, data, preview]);
 
@@ -481,7 +479,6 @@ export function CalendarView({
                     dim,
                     setFocus,
                     onOpenTask: (tripId: string) => onOpenTask(truck, tripId),
-                    onOpenMemo: canPlan(truck) ? () => onOpenMemo(truck) : undefined,
                     draggedId: dragged?.id,
                     previewing: !!preview,
                     drop: rowDrop(truck),
@@ -499,7 +496,7 @@ export function CalendarView({
                       onDeleteDraft={(date) => onDeleteDraft(truck, date)}
                     />
                   ) : (
-                    <SmallTruckRow key={truck.id} {...shared} view={density} days={days} />
+                    <SmallTruckRow key={truck.id} {...shared} view={density} days={days} cells={row.cells} onOpenPlan={(date) => canPlan(truck) && onOpenPlan(truck, date)} />
                   );
                 })}
               </Fragment>
@@ -623,7 +620,6 @@ function TruckRow({
   onOpenPlan,
   onOpenTask,
   onDeleteDraft,
-  onOpenMemo,
   draggedId,
   previewing,
   drop,
@@ -643,8 +639,6 @@ function TruckRow({
   onOpenPlan: (date: string) => void;
   onOpenTask: (tripId: string) => void;
   onDeleteDraft: (date: string) => void;
-  /** Undefined when the plan (and the note in it) isn't mine to open. */
-  onOpenMemo?: () => void;
   /** The trip being dragged (of any truck). */
   draggedId: string | undefined;
   /** ...and shown at its new dates. */
@@ -663,10 +657,7 @@ function TruckRow({
           truckDropClass(drop),
         )}
       >
-        <span className="flex items-center justify-between gap-1">
-          <LicensePlate plate={truck.plate} />
-          <MemoButton memo={truck.memo} onOpen={onOpenMemo} />
-        </span>
+        <LicensePlate plate={truck.plate} className="self-start" />
         <span className="truncate text-xs text-muted-foreground">
           {truck.driver ? fullName(truck.driver) : t("noDriver")}
         </span>
@@ -927,6 +918,7 @@ function DayCell({
       ) : cell.bar && canPlan ? (
         <span className="text-xs text-primary">+ {t("planAdd")}</span>
       ) : null}
+      {cell.memo && <MemoMark memo={cell.memo} className={cn(next && "w-[calc(50%-2px)]")} />}
     </div>
   );
 }

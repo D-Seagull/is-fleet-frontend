@@ -9,13 +9,14 @@ import { dateFnsLocale } from "@/lib/date-fns-locale";
 import { LicensePlate } from "@/components/license-plate";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { IdleBadge } from "@/components/planner/idle-badge";
-import { MemoButton } from "@/components/planner/truck-memo";
+import { MemoMark } from "@/components/planner/truck-memo";
 import type { BoardTruck } from "@/lib/planner";
 import {
   barStops,
   isQueued,
   tripProgress,
   type BarStop,
+  type CalendarCell,
   type CalendarTrip,
   type PackedBar,
 } from "@/lib/planner-calendar";
@@ -50,7 +51,8 @@ export function SmallTruckRow({
   dim,
   setFocus,
   onOpenTask,
-  onOpenMemo,
+  cells,
+  onOpenPlan,
   draggedId,
   previewing,
   drop,
@@ -67,7 +69,9 @@ export function SmallTruckRow({
   dim: (tripId: string | undefined) => string | false;
   setFocus: (id: string | null) => void;
   onOpenTask: (tripId: string) => void;
-  onOpenMemo?: () => void;
+  /** The days, for the notes on them. */
+  cells: CalendarCell[];
+  onOpenPlan: (date: string) => void;
   draggedId: string | undefined;
   /** The dragged trip is shown at its new dates. */
   previewing: boolean;
@@ -94,10 +98,7 @@ export function SmallTruckRow({
         ) : (
           <b className="truncate text-xs font-semibold">{truck.plate}</b>
         )}
-        <span className="-mr-1.5 ml-auto flex shrink-0 items-center">
-          <IdleBadge truck={truck} now={now} iconOnly />
-          <MemoButton memo={truck.memo} onOpen={onOpenMemo} />
-        </span>
+        <IdleBadge truck={truck} now={now} iconOnly className="ml-auto" />
       </div>
       <div
         data-calendar-truck={truck.id}
@@ -123,6 +124,21 @@ export function SmallTruckRow({
             onDrag={p.bar.trip.status === "DELIVERED" ? undefined : (e) => onTripDrag(p.bar.trip, e)}
           />
         ))}
+        {/* My notes, in the corner of their day. */}
+        {cells.map(
+          (cell, i) =>
+            cell.memo && (
+              <button
+                key={cell.date}
+                type="button"
+                onClick={() => onOpenPlan(cell.date)}
+                className="absolute top-0.5 z-[1] -translate-x-full"
+                style={{ left: `calc(${((i + 1) / days.length) * 100}% - 2px)` }}
+              >
+                <MemoMark memo={cell.memo} iconOnly />
+              </button>
+            ),
+        )}
       </div>
     </>
   );

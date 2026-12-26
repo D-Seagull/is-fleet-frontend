@@ -646,8 +646,8 @@
     },
     "memo": {
       "title": "Note to self",
-      "hint": "only you can see it",
-      "placeholder": "Anything worth remembering about this truck: condition, agreements, contacts…",
+      "hint": "for this day, only you can see it",
+      "placeholder": "What to remember about the truck that day: agreements, contacts…",
       "saving": "Saving…",
       "saved": "Saved",
       "failed": "Not saved"

@@ -646,8 +646,8 @@
     },
     "memo": {
       "title": "Notiz für mich",
-      "hint": "nur für Sie sichtbar",
-      "placeholder": "Alles Wissenswerte über das Fahrzeug: Zustand, Absprachen, Kontakte…",
+      "hint": "für diesen Tag, nur für Sie sichtbar",
+      "placeholder": "Was an diesem Tag zum Fahrzeug wichtig ist: Absprachen, Kontakte…",
       "saving": "Wird gespeichert…",
       "saved": "Gespeichert",
       "failed": "Nicht gespeichert"

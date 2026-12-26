@@ -646,8 +646,8 @@
     },
     "memo": {
       "title": "Pastaba sau",
-      "hint": "matote tik jūs",
-      "placeholder": "Viskas, ką verta prisiminti apie vilkiką: būklė, susitarimai, kontaktai…",
+      "hint": "šiai dienai, matote tik jūs",
+      "placeholder": "Ką tą dieną prisiminti apie vilkiką: susitarimai, kontaktai…",
       "saving": "Saugoma…",
       "saved": "Išsaugota",
       "failed": "Neišsaugota"

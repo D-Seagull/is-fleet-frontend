@@ -6,21 +6,25 @@ import { StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useSaveTruckMemo } from "@/hooks/use-planner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useSaveTruckMemo, useTruckMemo } from "@/hooks/use-planner";
 
 const MAX_LENGTH = 4000;
 
 /**
- * "Нотатка для себе" on top of the day plan: my private note about the truck,
- * the same on every day and never part of the driver's message. Saved by
+ * "Нотатка для себе" in the day plan: my private note about the truck for that
+ * day, shown on it in the calendar, never part of the driver's message. Saved by
  * the button, on leaving the field and when the panel closes.
  */
-export function TruckMemo({ truckId, memo }: { truckId: string; memo: string }) {
+export function TruckMemo({ truckId, date }: { truckId: string; date: string }) {
   const t = useTranslations("planner.memo");
   const tActions = useTranslations("common.actions");
-  const [text, setText] = useState(memo);
+  const { data: saved = "", isLoading } = useTruckMemo(truckId, date);
+  // What I typed; null = untouched, the saved text shows.
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? saved;
   const [dirty, setDirty] = useState(false);
-  const { mutate, isPending, isError, isSuccess } = useSaveTruckMemo(truckId);
+  const { mutate, isPending, isError, isSuccess } = useSaveTruckMemo(truckId, date);
   // The text not sent yet; the panel may close before it is saved.
   const unsent = useRef<string | null>(null);
   const flush = useRef(() => {});
@@ -59,10 +63,11 @@ export function TruckMemo({ truckId, memo }: { truckId: string; memo: string }) 
       <Textarea
         id="truck-memo"
         value={text}
+        disabled={isLoading}
         maxLength={MAX_LENGTH}
         rows={1}
         onChange={(e) => {
-          setText(e.target.value);
+          setTyped(e.target.value);
           unsent.current = e.target.value;
           setDirty(true);
         }}
@@ -84,31 +89,29 @@ export function TruckMemo({ truckId, memo }: { truckId: string; memo: string }) 
   );
 }
 
-/** The note's icon by a truck on the calendar: lit when there is one, its text on hover. */
-export function MemoButton({
-  memo,
-  onOpen,
-  className,
-}: {
-  memo: string | null | undefined;
-  onOpen?: () => void;
-  className?: string;
-}) {
+/** A note on its calendar day: the text, or (`iconOnly`) just the icon; all of it on hover. */
+export function MemoMark({ memo, iconOnly = false, className }: { memo: string; iconOnly?: boolean; className?: string }) {
   const t = useTranslations("planner.memo");
-  if (!onOpen) return null;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      title={memo || t("title")}
-      aria-label={memo ? `${t("title")}: ${memo}` : t("title")}
-      className={cn(
-        "shrink-0 rounded p-1 transition-colors hover:bg-accent",
-        memo ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground/40 hover:text-foreground",
-        className,
-      )}
-    >
-      <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            "flex min-w-0 items-start gap-1 rounded bg-amber-100 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+            iconOnly ? "p-0.5" : "px-1 py-0.5",
+            className,
+          )}
+          // Touch: the first tap shows the text instead of opening the plan.
+          onPointerDown={(e) => e.pointerType === "touch" && e.stopPropagation()}
+        >
+          <StickyNote className={cn("shrink-0", iconOnly ? "h-3 w-3" : "mt-0.5 h-3 w-3")} aria-hidden="true" />
+          <span className={iconOnly ? "sr-only" : "line-clamp-2 min-w-0 break-words"}>{memo}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72">
+        <span className="block font-semibold">{t("title")}</span>
+        <span className="line-clamp-[12] whitespace-pre-line break-words">{memo}</span>
+      </TooltipContent>
+    </Tooltip>
   );
 }

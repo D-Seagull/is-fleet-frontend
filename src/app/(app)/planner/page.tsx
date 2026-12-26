@@ -486,7 +486,6 @@ export default function PlannerPage() {
           canPlan={canPlan}
           onOpenPlan={(truck, date) => open(truck, "plan", date)}
           onOpenTask={(truck, tripId) => open(truck, "task", undefined, tripId)}
-          onOpenMemo={(truck) => open(truck, "plan")}
           onShift={shiftDates}
           onDeleteDraft={removeDraft}
           onReassign={(trip, from, to) => setReassign({ trip, from, to })}

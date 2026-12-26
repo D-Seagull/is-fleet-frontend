@@ -57,8 +57,6 @@ export interface BoardTruck {
   scheduled?: boolean;
   /** Placed by hand by me; counts only while the card is in that column. */
   pin?: { column: BoardColumn; position: number } | null;
-  /** My private note about the truck. */
-  memo?: string | null;
   manager: { id: string; firstName: string; lastName: string | null } | null;
   driver: {
     id: string;

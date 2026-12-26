@@ -233,26 +233,41 @@ export function useSavedParkings() {
   });
 }
 
+const memoKey = (truckId: string, date: string) => ["truck-memo", truckId, date] as const;
+
+/** My private note about a truck for a day ("" = none). */
+export function useTruckMemo(truckId: string, date: string) {
+  return useQuery<string>({
+    queryKey: memoKey(truckId, date),
+    queryFn: async () => (await api.get("/planner/truck-memo", { params: { truckId, date } })).data.content,
+  });
+}
+
 /**
- * My private note about a truck; empty text removes it. Saves run one after
- * another, so an earlier text never lands over a later one.
+ * Write that note; empty text removes it. Saves run one after another, so an
+ * earlier text never lands over a later one.
  */
-export function useSaveTruckMemo(truckId: string) {
+export function useSaveTruckMemo(truckId: string, date: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    scope: { id: `truck-memo:${truckId}` },
-    mutationFn: (content: string) => api.put("/planner/truck-memo", { truckId, content }),
-    // At once: switching tabs mid-save must not bring the old text back.
-    onMutate: (content) => {
-      for (const scope of ["my", "all"] as const) {
-        queryClient.setQueryData<Board>(plannerBoardKey(scope), (old) =>
-          old && {
-            ...old,
-            trucks: old.trucks.map((x) => (x.id === truckId ? { ...x, memo: content.trim() ? content : null } : x)),
-          },
-        );
-      }
+    scope: { id: `truck-memo:${truckId}:${date}` },
+    mutationFn: (content: string) => api.put("/planner/truck-memo", { truckId, date, content }),
+    // At once: coming back to the day mid-save must not show the old text.
+    onMutate: async (content) => {
+      await queryClient.cancelQueries({ queryKey: memoKey(truckId, date) });
+      queryClient.setQueryData(memoKey(truckId, date), content.trim() ? content : "");
+      queryClient.setQueriesData<CalendarData>({ queryKey: ["trucks", "planner", "calendar"] }, (old) =>
+        old && {
+          ...old,
+          memos: [
+            ...(old.memos ?? []).filter((m) => m.truckId !== truckId || m.date !== date),
+            ...(content.trim() ? [{ truckId, date, content }] : []),
+          ],
+        },
+      );
     },
+    onError: () => void queryClient.invalidateQueries({ queryKey: memoKey(truckId, date) }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["trucks", "planner", "calendar"] }),
   });
 }
 

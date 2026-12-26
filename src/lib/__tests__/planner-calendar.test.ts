@@ -101,6 +101,15 @@ describe("planner calendar", () => {
     expect(row.cells[6]).toMatchObject({ bar: null, transit: false });
   });
 
+  it("puts a note on its own day of its truck", () => {
+    const days = calendarDays("2026-12-14", 3);
+    const memos = [
+      { truckId: "T", date: "2026-12-15", content: "Call" },
+      { truckId: "X", date: "2026-12-16", content: "Other" },
+    ];
+    expect(calendarRow("T", days, [], [], memos).cells.map((c) => c.memo)).toEqual([null, "Call", null]);
+  });
+
   it("clips trips running past the shown days and skips undated ones", () => {
     const days = calendarDays("2026-12-14", 7);
     const long = trip("long", [stop("l", "LOADING", "2026-12-10"), stop("u", "UNLOADING", "2026-12-25")]);

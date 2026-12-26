@@ -646,8 +646,8 @@
     },
     "memo": {
       "title": "Notatka dla siebie",
-      "hint": "widzisz ją tylko Ty",
-      "placeholder": "Wszystko, co warto pamiętać o pojeździe: stan, ustalenia, kontakty…",
+      "hint": "na ten dzień, widzisz ją tylko Ty",
+      "placeholder": "Co warto pamiętać o pojeździe tego dnia: ustalenia, kontakty…",
       "saving": "Zapisuję…",
       "saved": "Zapisano",
       "failed": "Nie zapisano"

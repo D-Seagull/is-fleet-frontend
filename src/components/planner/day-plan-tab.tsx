@@ -105,7 +105,6 @@ export function DayPlanTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <TruckMemo truckId={truck.id} memo={truck.memo ?? ""} />
       <div className="flex gap-1.5" role="group" aria-label={t("date")}>
         {pills.map((d) => {
           const on = date === d;
@@ -125,6 +124,8 @@ export function DayPlanTab({
           );
         })}
       </div>
+
+      <TruckMemo key={`${truck.id}:${date}`} truckId={truck.id} date={date} />
 
       {isLoading ? (
         <div className="flex justify-center py-10">

@@ -36,6 +36,8 @@ export interface CalendarData {
   to: string;
   trips: CalendarTrip[];
   plans: { truckId: string; date: string; sent: boolean }[];
+  /** My private notes; missing from an older server. */
+  memos?: { truckId: string; date: string; content: string }[];
 }
 
 /** "YYYY-MM-DD" + n days. */
@@ -222,6 +224,8 @@ export interface CalendarCell {
   /** Inside a trip, no stop that day. */
   transit: boolean;
   plan: "sent" | "draft" | null;
+  /** My private note for the day. */
+  memo: string | null;
 }
 
 export interface CalendarRow {
@@ -241,6 +245,7 @@ export function calendarRow(
   days: string[],
   trips: CalendarTrip[],
   plans: CalendarData["plans"],
+  memos: CalendarData["memos"] = [],
 ): CalendarRow {
   const first = days[0];
   const last = days[days.length - 1];
@@ -266,6 +271,7 @@ export function calendarRow(
   }));
 
   const planOn = new Map(plans.filter((p) => p.truckId === truckId).map((p) => [p.date, p.sent]));
+  const memoOn = new Map(memos.filter((m) => m.truckId === truckId).map((m) => [m.date, m.content]));
   const cells: CalendarCell[] = days.map((date, i) => {
     const covering = bars
       .filter((p) => p.bar.start <= i && i <= p.bar.end)
@@ -288,7 +294,7 @@ export function calendarRow(
       ? covering.flatMap((p) => chipsOf(p).sort(byTime))
       : covering.flatMap(chipsOf).sort(byTime);
     const plan = planOn.has(date) ? (planOn.get(date) ? "sent" : "draft") : null;
-    return { date, bar: covering[0]?.bar ?? null, next, chips, transit: covering.length > 0 && chips.length === 0, plan };
+    return { date, bar: covering[0]?.bar ?? null, next, chips, transit: covering.length > 0 && chips.length === 0, plan, memo: memoOn.get(date) ?? null };
   });
 
   return { truckId, bars, lanes, cells };
