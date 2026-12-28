@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { NEW_VIA, ParkingMapBody, RouteStatus } from "@/components/planner/parking-map-body";
 import { TruckPositionBar } from "@/components/planner/truck-position-bar";
 import { mapNoteKeys, useMapNotes } from "@/hooks/use-map-notes";
-import { useTripRoute } from "@/hooks/use-trip-route";
+import { usePreviousStop, useTripRoute } from "@/hooks/use-trip-route";
 import type { TripStop } from "@/hooks/use-trips";
 import type { ParkingDraft } from "@/lib/day-plan";
 import { HERE, type MapPlace } from "@/lib/road-places";
@@ -29,7 +29,8 @@ export interface ParkingMapDialogProps {
 /** "Вибрати на карті" of the day plan. */
 export function ParkingMapDialog(props: ParkingMapDialogProps) {
   const { loading } = useMapNotes(mapNoteKeys(props.truckId, props.stops));
-  return loading ? null : <LoadedMapDialog {...props} />;
+  const { previous, loading: previousLoading } = usePreviousStop(props.truckId, props.stops[0]?.tripId);
+  return loading || previousLoading ? null : <LoadedMapDialog {...props} previous={previous} />;
 }
 
 function LoadedMapDialog({
@@ -41,9 +42,10 @@ function LoadedMapDialog({
   parkings,
   onAdd,
   onRemove,
-}: ParkingMapDialogProps) {
+  previous,
+}: ParkingMapDialogProps & { previous: TripStop | null }) {
   const t = useTranslations("planner.parkingMap");
-  const trip = useTripRoute({ truckId, loaded, stops });
+  const trip = useTripRoute({ truckId, loaded, stops, previous });
   const [placing, setPlacing] = useState<string | null>(null);
 
   return (

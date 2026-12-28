@@ -67,6 +67,8 @@ export function useMapNotes({
       };
     },
     enabled,
+    // The waiting screen and the map ask one after another.
+    staleTime: 5_000,
     retry: 1,
   });
 

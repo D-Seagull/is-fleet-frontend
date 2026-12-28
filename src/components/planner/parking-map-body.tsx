@@ -4,20 +4,24 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BadgeCheck, BookmarkPlus, Check, Copy, Eraser, ExternalLink, Layers, List, Loader2, MapPin, MessageSquare, Pencil, Plus, Route, Ruler, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
+import { BadgeCheck, BookmarkPlus, Check, ChevronDown, Copy, Eraser, ExternalLink, Layers, List, Loader2, MapPin, Maximize2, MessageSquare, Minimize2, Pencil, Plus, Route, Ruler, Trash2, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/confirm-dialog";
+import { AddressSearch } from "@/components/planner/address-search";
 import { DriverPlace } from "@/components/planner/driver-place";
 import { PlaceIcon } from "@/components/planner/place-icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -25,13 +29,16 @@ import { Textarea } from "@/components/ui/textarea";
 import type { TripRoute } from "@/hooks/use-trip-route";
 import { useDeleteParking, useSavedParkings } from "@/hooks/use-planner";
 import {
+  useMapSource,
   useRoadPlaces,
   useSavePlace,
   useTruckRoute,
   useUpdatePlace,
+  type FoundPlace,
   type PlaceFacts,
 } from "@/hooks/use-road-places";
 import { externalLinkClick } from "@/lib/open-external";
+import { loadLook, MAP_VIEWS, saveLook, type MapLook, type MapView } from "@/lib/map-look";
 import { MAX_PARKINGS, type ParkingDraft } from "@/lib/day-plan";
 import {
   CATEGORIES,
@@ -341,11 +348,26 @@ export interface ParkingMapBodyProps {
   panel: React.ReactNode;
   /** Start with the list of parkings open. */
   listOpen?: boolean;
+  /** Offer the whole window for the map. */
+  expandable?: boolean;
 }
 
 /** A card over the map. */
 const card = "pointer-events-auto rounded-xl border bg-background shadow-lg";
+/** A button of the bar over the map. */
+const tool =
+  "pointer-events-auto flex h-9 shrink-0 items-center justify-center rounded-lg border bg-background transition-colors hover:border-primary";
+const toolOn = "border-primary text-primary";
 const rise = "animate-in fade-in slide-in-from-bottom-4 duration-300 motion-reduce:animate-none";
+
+/** Weight or height signs this truck breaks on the way. */
+export function RouteLimits({ limits }: { limits?: string[] }) {
+  const t = useTranslations("planner.parkingMap");
+  if (!limits?.length) return null;
+  return (
+    <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("limits", { list: limits.join(", ") })}</p>
+  );
+}
 
 /** "Маршрут вантажівки: 303 км, 3 год 50 хв", or why there is none. */
 export function RouteStatus({ trip: { route, routing, line } }: { trip: TripRoute }) {
@@ -380,6 +402,7 @@ export function ParkingMapBody({
   onClear,
   panel,
   listOpen = false,
+  expandable = false,
 }: ParkingMapBodyProps) {
   const t = useTranslations("planner.parkingMap");
   const tPlan = useTranslations("planner.dayPlan");
@@ -474,21 +497,65 @@ export function ParkingMapBody({
       toast.error(t("copyFailed"));
     }
   };
-  const [satellite, setSatellite] = useState(false);
-  const [focus, setFocus] = useState<{ at: LatLng } | null>(null);
+  const [look, keepLook] = useState(loadLook);
+  const setLook = (change: Partial<MapLook>) => {
+    const next = { ...look, ...change };
+    keepLook(next);
+    saveLook(next);
+  };
+  const source = useMapSource();
+  const [focus, setFocus] = useState<{ at: LatLng; zoom?: number } | null>(null);
+  /** What the address search over the map found. */
+  const [foundPlace, setFoundPlace] = useState<FoundPlace | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!expanded) return;
+    // An open menu or dialog takes its own Escape first.
+    const back = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setExpanded(false);
+    };
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [expanded]);
 
   const km = chosenKm ?? (route ? ROAD_KM : STRAIGHT_KM);
 
   const pins = useMemo(() => {
     const at = parseCoords(adding);
-    return at
-      ? [...mapStops, { id: NEW_PLACE, mark: "new" as const, label: t("newPlace"), at }]
-      : mapStops;
-  }, [mapStops, adding, t]);
+    return [
+      ...mapStops,
+      ...(at ? [{ id: NEW_PLACE, mark: "new" as const, label: t("newPlace"), at }] : []),
+      ...(foundPlace ? [{ id: "found", mark: "new" as const, ...foundPlace }] : []),
+    ];
+  }, [mapStops, adding, foundPlace, t]);
 
-  const { data, isFetching, isError, refetch } = useRoadPlaces(line, km, !routing);
+  const alongRoute = useRoadPlaces(line, km, !routing);
+  // The ruler's way gets its parkings too, before the trip's own.
+  const rulerLine = ruler && ruler.points.length > 1 ? ruler.line : NO_POINTS;
+  const rulerKm = chosenKm ?? (ruler?.road ? ROAD_KM : STRAIGHT_KM);
+  const alongRuler = useRoadPlaces(rulerLine, rulerKm, !measuring);
+  const isFetching = alongRoute.isFetching || alongRuler.isFetching;
+  const isError = alongRoute.isError || (rulerLine.length > 0 && alongRuler.isError);
+  const truncated = alongRoute.data?.truncated || (rulerLine.length > 0 && alongRuler.data?.truncated);
+  const refetch = () => {
+    if (alongRoute.isError) void alongRoute.refetch();
+    if (alongRuler.isError) void alongRuler.refetch();
+  };
   const { data: saved } = useSavedParkings();
-  const near = useMemo(() => placesNear(line, km, data?.places ?? [], saved ?? []), [line, km, data, saved]);
+  const nearRoute = useMemo(
+    () => placesNear(line, km, alongRoute.data?.places ?? [], saved ?? []),
+    [line, km, alongRoute.data, saved],
+  );
+  // Another line's answer tells distances from that line: wait for the own one.
+  const rulerRoad = alongRuler.isPlaceholderData ? undefined : alongRuler.data;
+  const nearRuler = useMemo(
+    () => placesNear(rulerLine, rulerKm, rulerRoad?.places ?? [], saved ?? []),
+    [rulerLine, rulerKm, rulerRoad, saved],
+  );
+  const { near, byRuler } = useMemo(() => {
+    const byRuler = new Set(nearRuler.map((p) => p.id));
+    return { near: [...nearRuler, ...nearRoute.filter((p) => !byRuler.has(p.id))], byRuler };
+  }, [nearRuler, nearRoute]);
   const counts = useMemo(() => {
     const c = {} as Record<Category, number>;
     for (const p of near) c[p.category] = (c[p.category] ?? 0) + 1;
@@ -515,13 +582,16 @@ export function ParkingMapBody({
     setAdding(null);
   };
   /** A route without a trip is entered from its start to its end. */
-  const addPoint = (at: LatLng) => (mapStops.length > 1 ? addVia(at, at) : trip.appendVia(at));
+  const addPoint = (at: LatLng, label?: string) =>
+    mapStops.length > 1 ? addVia(at, at, label) : trip.appendVia(at, label);
   const moreFilters = [filter.confirmed, filter.shower, filter.toilets, chosenKm !== null].filter(Boolean).length;
   const kindOf = (p: MapPlace) => t(p.restArea ? "restArea" : `single.${p.category}`);
   const title = (p: MapPlace) => p.name || kindOf(p);
   const facts = (p: MapPlace) =>
     [
-      line.length > 1 ? t(trip.position ? "fromTruck" : "fromStart", { km: Math.round(p.atKm) }) : null,
+      byRuler.has(p.id)
+        ? t("fromRuler", { km: Math.round(p.atKm) })
+        : line.length > 1 ? t(trip.position ? "fromTruck" : "fromStart", { km: Math.round(p.atKm) }) : null,
       t("aside", { km: p.offKm < 1 ? "<1" : Math.round(p.offKm) }),
       p.capacity ? t("capacity", { count: p.capacity }) : null,
       p.guarded ? tPlan("guarded") : null,
@@ -536,7 +606,13 @@ export function ParkingMapBody({
     : "";
 
   return (
-    <div className="@container relative min-h-0 flex-1 overflow-hidden bg-muted">
+    <div
+      className={cn(
+        "@container min-h-0 overflow-hidden bg-muted",
+        // Under the menus and dialogs, over everything else.
+        expanded ? "fixed inset-0 z-40" : "relative flex-1",
+      )}
+    >
       <div
         className={cn(
           "absolute inset-0 [&_.maplibregl-ctrl-bottom-right]:transition-[right] [&_.maplibregl-ctrl-bottom-right]:duration-300",
@@ -545,14 +621,16 @@ export function ParkingMapBody({
         )}
       >
             <ParkingMap
+              ticket={source.ticket}
               line={line}
               road={!!route}
+              empty={trip.empty?.line}
               stops={pins}
               places={places}
               selectedId={selected?.id ?? null}
               placing={!!placing}
               label={t("mapLabel")}
-              satellite={satellite}
+              look={look}
               vias={vias}
               viaTitle={t("viaHint")}
               fitKey={trip.fitKey}
@@ -643,11 +721,114 @@ export function ParkingMapBody({
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col items-start gap-2">
-          <div
-            role="group"
-            aria-label={t("filters")}
-            className="pointer-events-auto flex max-w-full shrink-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] *:shadow-sm @2xl:flex-wrap @2xl:overflow-visible"
-          >
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5 *:shadow-md">
+            {source.here && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`${t("mapView")}: ${t(`views.${look.view}`)}`}
+                    className={cn(tool, "gap-1.5 px-2.5 text-sm")}
+                  >
+                    <Layers className="h-4 w-4" aria-hidden="true" />
+                    <span className="max-w-32 truncate">
+                      {t(`views.${look.view}`)}
+                      {look.traffic && ` + ${t("trafficShort")}`}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuLabel>{t("mapView")}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={look.view} onValueChange={(v) => setLook({ view: v as MapView })}>
+                    {MAP_VIEWS.map((v) => (
+                      <DropdownMenuRadioItem key={v} value={v} onSelect={(e) => e.preventDefault()}>
+                        {t(`views.${v}`)}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  {(["signs", "traffic"] as const).map((k) => (
+                    <DropdownMenuCheckboxItem
+                      key={k}
+                      checked={look[k]}
+                      // The signs are drawn into HERE's own pictures.
+                      disabled={k === "signs" && look.view === "osm"}
+                      onCheckedChange={(on) => setLook({ [k]: on === true })}
+                      onSelect={(e) => e.preventDefault()}
+                    >
+                      {t(k)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <div className="pointer-events-auto flex h-9 w-56 items-center rounded-lg border bg-background @5xl:w-80">
+              <div className="min-w-0 flex-1">
+                <AddressSearch
+                  bar
+                  label={t("searchMap")}
+                  onPick={(p) => {
+                    setFoundPlace(p);
+                    setFocus({ at: p.at, zoom: 14 });
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                className="flex size-8 shrink-0 items-center justify-center rounded-md hover:text-primary"
+                aria-label={`${t("addVia")}: ${t("showOnMap")}`}
+                title={`${t("addVia")}: ${t("showOnMap")}`}
+                onClick={() => {
+                  setMeasured(null);
+                  onPlacing(NEW_VIA);
+                }}
+              >
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <button
+              type="button"
+              className={cn(tool, "w-9", measured && toolOn)}
+              aria-pressed={!!measured}
+              aria-label={t("ruler")}
+              title={t("ruler")}
+              onClick={() => {
+                onPlacing(null);
+                setMeasured(measured ? null : []);
+              }}
+            >
+              <Ruler className="h-4 w-4" aria-hidden="true" />
+            </button>
+            {truckId && <DriverPlace key={truckId} truckId={truckId} onShow={(at) => setFocus({ at, zoom: 13 })} />}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(tool, "gap-1.5 px-2 text-sm")}
+                  aria-label={t("parkings", { count: places.length })}
+                  title={t("parkings", { count: places.length })}
+                >
+                  {isFetching || routing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="flex size-5 items-center justify-center rounded bg-blue-700 text-xs font-bold text-white"
+                    >
+                      P
+                    </span>
+                  )}
+                  <span className="tabular-nums">{places.length}</span>
+                  {moreFilters > 0 && (
+                    <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">
+                      {moreFilters}
+                    </span>
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="flex w-72 flex-col gap-3">
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("filters")}>
           {CATEGORIES.map((c) => (
             <Chip
               key={c}
@@ -666,22 +847,7 @@ export function ParkingMapBody({
               <span className="text-muted-foreground tabular-nums">{counts[c] ?? 0}</span>
             </Chip>
           ))}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 text-xs whitespace-nowrap hover:border-primary"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("filters")}
-                  {moreFilters > 0 && (
-                    <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">
-                      {moreFilters}
-                    </span>
-                  )}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="flex w-72 flex-col gap-3">
+                </div>
                 <div className="flex flex-col gap-1.5" role="group" aria-label={t("distance")}>
                   <span className="text-xs text-muted-foreground">{t("distance")}</span>
                   <div className="flex flex-wrap gap-1.5">
@@ -705,40 +871,72 @@ export function ParkingMapBody({
                     {t("toilets")}
                   </Chip>
                 </div>
+                <div className="flex flex-wrap gap-1.5 border-t pt-3">
+                  <Chip on={showList} onClick={() => setShowList(!showList)}>
+                    <List className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("list")}
+                  </Chip>
+                  <Chip
+                    on={adding !== null}
+                    onClick={() => {
+                      setSelectedId(null);
+                      setAdding(adding === null ? "" : null);
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("newPlace")}
+                  </Chip>
+                </div>
               </PopoverContent>
             </Popover>
-            <Chip on={showList} onClick={() => setShowList(!showList)}>
-              {isFetching || routing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <List className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {t("list")}
-              <span className="text-muted-foreground tabular-nums">{places.length}</span>
-            </Chip>
-            <Chip
-              on={adding !== null}
-              onClick={() => {
-                setSelectedId(null);
-                setAdding(adding === null ? "" : null);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("newPlace")}
-            </Chip>
-            <Chip
-              on={!!measured}
-              onClick={() => {
-                onPlacing(null);
-                setMeasured(measured ? null : []);
-              }}
-            >
-              <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("ruler")}
-            </Chip>
-            {truckId && <DriverPlace key={truckId} truckId={truckId} onShow={(at) => setFocus({ at })} />}
+            {expandable && (
+              <button
+                type="button"
+                className={cn(tool, "w-9")}
+                aria-label={t(expanded ? "shrink" : "expand")}
+                title={t(expanded ? "shrink" : "expand")}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? (
+                  <Minimize2 className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            )}
           </div>
 
+          {foundPlace && (
+            <div className={cn(card, "flex max-w-full items-center gap-2 py-1 pr-1 pl-3 text-sm", rise)}>
+              <MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span role="status" className="min-w-0 truncate" title={foundPlace.label}>
+                {foundPlace.label}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="shrink-0"
+                onClick={() => {
+                  addPoint(foundPlace.at, foundPlace.label);
+                  setFoundPlace(null);
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {t("addVia")}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8 shrink-0"
+                aria-label={tActions("close")}
+                onClick={() => setFoundPlace(null)}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          )}
           {placing && (
             <div
               className={cn(card, "flex max-w-full items-center gap-2 bg-primary py-1 pr-1 pl-3 text-sm text-primary-foreground", rise)}
@@ -801,7 +999,7 @@ export function ParkingMapBody({
           {isError && !showList && (
             <div className={cn(card, "flex items-center gap-2 py-1 pr-1 pl-3 text-sm", rise)} role="alert">
               {t("failed")}
-              <Button type="button" size="sm" variant="ghost" onClick={() => void refetch()}>
+              <Button type="button" size="sm" variant="ghost" onClick={refetch}>
                 {t("retry")}
               </Button>
             </div>
@@ -926,7 +1124,8 @@ export function ParkingMapBody({
                         type="button"
                         className="text-primary hover:underline"
                         onClick={() => {
-                          setSatellite(true);
+                          // Only for this look; the usual view stays the usual one.
+                          keepLook({ ...look, view: "satellite" });
                           setFocus({ at: [selected.lat, selected.lng] });
                         }}
                       >
@@ -960,15 +1159,6 @@ export function ParkingMapBody({
               </div>
               )
             )}
-            <button
-              type="button"
-              aria-pressed={satellite}
-              onClick={() => setSatellite(!satellite)}
-              className={cn(card, "mb-20 ml-auto inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-primary")}
-            >
-              <Layers className="h-4 w-4" aria-hidden="true" />
-              {t(satellite ? "scheme" : "satellite")}
-            </button>
           </div>
         </div>
 
@@ -981,7 +1171,7 @@ export function ParkingMapBody({
             )}
           >
             <div className="flex items-center gap-2 border-b py-1.5 pr-1.5 pl-4 text-sm font-medium" role="status">
-              {line.length > 0 ? t("found", { count: places.length }) : t("list")}
+              {line.length > 0 || rulerLine.length > 0 ? t("found", { count: places.length }) : t("list")}
               <Button
                 type="button"
                 size="icon"
@@ -994,7 +1184,7 @@ export function ParkingMapBody({
               </Button>
             </div>
             <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
-              {line.length === 0 ? (
+              {line.length === 0 && rulerLine.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground">
                   {t("noRoute")}
                   <Button type="button" size="sm" variant="outline" onClick={() => onPlacing(NEW_VIA)}>
@@ -1005,7 +1195,7 @@ export function ParkingMapBody({
               ) : isError ? (
                 <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground">
                   {t("failed")}
-                  <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+                  <Button type="button" size="sm" variant="outline" onClick={refetch}>
                     {t("retry")}
                   </Button>
                 </div>
@@ -1064,7 +1254,7 @@ export function ParkingMapBody({
                       {t("more", { count: places.length - shown.length })}
                     </Button>
                   )}
-                  {data?.truncated && (
+                  {truncated && (
                     <p className="px-4 py-2 text-xs text-muted-foreground">{t("truncated")}</p>
                   )}
                 </>
