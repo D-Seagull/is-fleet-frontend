@@ -22,8 +22,9 @@ export function DriverPlace({ truckId, onShow }: { truckId: string; onShow: (at:
   const tActions = useTranslations("common.actions");
   const format = useFormatter();
   const { data, state, busy, ask, close } = useDriverLocation(truckId);
-  // An older server doesn't know it.
-  if (!data) return null;
+  // An older server doesn't know it, an older driver app can't answer:
+  // the button comes by itself with the app that can.
+  if (!data?.allowed) return null;
 
   const { position } = data;
   const reason = reasonOf(data);
