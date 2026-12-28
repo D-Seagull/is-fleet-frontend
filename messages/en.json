@@ -735,6 +735,22 @@
       "arrival": "Arrival ≈",
       "duration": "{h} h {min} min"
     },
+    "driverPlace": {
+      "button": "Where is the driver",
+      "waiting": "Asking the driver’s phone…",
+      "waitingDriver": "The driver has been asked. The place will show up once they answer.",
+      "got": "The driver is here, {time}",
+      "gotOld": "The driver’s phone did not answer. Last place: {time}",
+      "silent": "The driver’s phone did not answer",
+      "noAnswer": "The driver has not answered yet",
+      "askDriver": "Ask driver",
+      "show": "Show",
+      "noDriver": "This truck has no driver",
+      "old": "The driver’s app can’t send the location yet",
+      "away": "The driver is on vacation",
+      "denied": "The driver has not allowed location",
+      "failed": "Could not send the request"
+    },
     "parkingMap": {
       "notSaved": "Not saved. Check the connection and try again.",
       "deletePlace": "Delete parking",

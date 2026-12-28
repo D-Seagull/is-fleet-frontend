@@ -735,6 +735,22 @@
       "arrival": "Atvykimas ≈",
       "duration": "{h} val. {min} min."
     },
+    "driverPlace": {
+      "button": "Kur vairuotojas",
+      "waiting": "Klausiu vairuotojo telefono…",
+      "waitingDriver": "Vairuotojui išsiųsta užklausa. Vieta atsiras, kai vairuotojas atsakys.",
+      "got": "Vairuotojas čia, {time}",
+      "gotOld": "Vairuotojo telefonas neatsakė. Paskutinė vieta: {time}",
+      "silent": "Vairuotojo telefonas neatsakė",
+      "noAnswer": "Vairuotojas dar neatsakė",
+      "askDriver": "Paklausti",
+      "show": "Rodyti",
+      "noDriver": "Šis vilkikas neturi vairuotojo",
+      "old": "Vairuotojo programėlė dar nemoka siųsti vietos",
+      "away": "Vairuotojas atostogauja",
+      "denied": "Vairuotojas neleido nustatyti vietos",
+      "failed": "Nepavyko išsiųsti užklausos"
+    },
     "parkingMap": {
       "notSaved": "Neišsaugota. Patikrinkite ryšį ir bandykite dar kartą.",
       "deletePlace": "Ištrinti aikštelę",

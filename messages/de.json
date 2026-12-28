@@ -735,6 +735,22 @@
       "arrival": "Ankunft ≈",
       "duration": "{h} Std. {min} Min."
     },
+    "driverPlace": {
+      "button": "Wo ist der Fahrer",
+      "waiting": "Frage das Handy des Fahrers…",
+      "waitingDriver": "Anfrage an den Fahrer gesendet. Der Ort erscheint, sobald er antwortet.",
+      "got": "Der Fahrer ist hier, {time}",
+      "gotOld": "Das Handy des Fahrers hat nicht geantwortet. Letzter Ort: {time}",
+      "silent": "Das Handy des Fahrers hat nicht geantwortet",
+      "noAnswer": "Der Fahrer hat noch nicht geantwortet",
+      "askDriver": "Fahrer fragen",
+      "show": "Zeigen",
+      "noDriver": "Dieser Lkw hat keinen Fahrer",
+      "old": "Die Fahrer-App kann den Standort noch nicht senden",
+      "away": "Der Fahrer ist im Urlaub",
+      "denied": "Der Fahrer hat den Standort nicht erlaubt",
+      "failed": "Anfrage konnte nicht gesendet werden"
+    },
     "parkingMap": {
       "notSaved": "Nicht gespeichert. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
       "deletePlace": "Parkplatz löschen",

@@ -735,6 +735,22 @@
       "arrival": "Przyjazd ≈",
       "duration": "{h} godz. {min} min"
     },
+    "driverPlace": {
+      "button": "Gdzie kierowca",
+      "waiting": "Pytam telefon kierowcy…",
+      "waitingDriver": "Zapytanie wysłane do kierowcy. Miejsce pojawi się, gdy odpowie.",
+      "got": "Kierowca jest tutaj, {time}",
+      "gotOld": "Telefon kierowcy nie odpowiedział. Ostatnie miejsce: {time}",
+      "silent": "Telefon kierowcy nie odpowiedział",
+      "noAnswer": "Kierowca jeszcze nie odpowiedział",
+      "askDriver": "Zapytaj",
+      "show": "Pokaż",
+      "noDriver": "Ten pojazd nie ma kierowcy",
+      "old": "Aplikacja kierowcy nie potrafi jeszcze wysłać lokalizacji",
+      "away": "Kierowca jest na urlopie",
+      "denied": "Kierowca nie zezwolił na lokalizację",
+      "failed": "Nie udało się wysłać zapytania"
+    },
     "parkingMap": {
       "notSaved": "Nie zapisano. Sprawdź połączenie i spróbuj ponownie.",
       "deletePlace": "Usuń parking",

@@ -563,6 +563,7 @@ function RouteScreen({
   return (
     <ParkingMapBody
       trip={trip}
+      truckId={truckId}
       placing={placing}
       onPlacing={setPlacing}
       parkings={picked}

@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/confirm-dialog";
+import { DriverPlace } from "@/components/planner/driver-place";
 import { PlaceIcon } from "@/components/planner/place-icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
@@ -322,6 +323,8 @@ function PlaceNote({ note, disabled, onSave }: { note: string; disabled: boolean
 
 export interface ParkingMapBodyProps {
   trip: TripRoute;
+  /** Whose driver can be asked where they are; null = a free route. */
+  truckId: string | null;
   /** What the next tap on the map sets: NEW_PLACE, NEW_VIA, HERE or a stop's id. */
   placing: string | null;
   onPlacing: (target: string | null) => void;
@@ -367,6 +370,7 @@ export function RouteStatus({ trip: { route, routing, line } }: { trip: TripRout
  */
 export function ParkingMapBody({
   trip,
+  truckId,
   placing,
   onPlacing,
   parkings,
@@ -732,6 +736,7 @@ export function ParkingMapBody({
               <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
               {t("ruler")}
             </Chip>
+            {truckId && <DriverPlace key={truckId} truckId={truckId} onShow={(at) => setFocus({ at })} />}
           </div>
 
           {placing && (

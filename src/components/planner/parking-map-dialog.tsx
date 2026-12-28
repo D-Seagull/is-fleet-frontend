@@ -63,6 +63,7 @@ function LoadedMapDialog({
         </div>
         <ParkingMapBody
           trip={trip}
+          truckId={truckId}
           placing={placing}
           onPlacing={setPlacing}
           parkings={parkings}
