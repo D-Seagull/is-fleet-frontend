@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { addMinutes, format } from "date-fns";
-import { ChevronDown, ChevronUp, Clock, Loader2, MapPin, Ruler, Truck, X, type LucideIcon } from "lucide-react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { ChevronDown, ChevronUp, Loader2, MapPin, Ruler, Truck, X, type LucideIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -11,15 +11,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { AddressSearch } from "@/components/planner/address-search";
 import { RouteMark } from "@/components/planner/calendar-parts";
-import { NEW_VIA, ParkingMapBody, RouteStatus } from "@/components/planner/parking-map-body";
-import { ACTIVE_STATUSES } from "@/components/truck-detail-panel/constants";
+import { NEW_VIA, ParkingMapBody, RouteLimits, RouteStatus } from "@/components/planner/parking-map-body";
 import { TruckPositionBar } from "@/components/planner/truck-position-bar";
-import { useTripRoute, type RouteRow, type TripRoute } from "@/hooks/use-trip-route";
+import { mapNoteKeys, useMapNotes } from "@/hooks/use-map-notes";
+import { usePreviousStop, useTripRoute, type RouteRow, type TripRoute } from "@/hooks/use-trip-route";
+import { useSavedParkings } from "@/hooks/use-planner";
+import { useMapSource } from "@/hooks/use-road-places";
 import { useTripsByTruck, type TripStop } from "@/hooks/use-trips";
-import { dateFnsLocale } from "@/lib/date-fns-locale";
+import { loadLook } from "@/lib/map-look";
 import { fullName } from "@/lib/format";
-import { planDrive } from "@/lib/driving-time";
-import { toLocalInput, type ParkingDraft } from "@/lib/day-plan";
+import { openTrips } from "@/lib/empty-leg";
+import type { ParkingDraft } from "@/lib/day-plan";
 import type { BoardTruck } from "@/lib/planner";
 import { HERE, VEHICLE_LIMITS, addParking, formatCoords, removeParkingAt, type Vehicle } from "@/lib/road-places";
 
@@ -27,6 +29,34 @@ const TRUCK_KEY = "planner.map.truck";
 const TRIP_KEY = "planner.map.trip";
 /** A route of its own, without a truck. */
 const NO_TRUCK = "";
+
+const loadIdle = () => import("@/components/planner/idle-map");
+const IdleMap = dynamic(loadIdle, { ssr: false });
+/** The heavy part of the tab, fetched while the pointer is on its way there. */
+export const preloadMap = () => {
+  void loadIdle().catch(() => undefined);
+  void import("@/components/planner/parking-map").catch(() => undefined);
+};
+
+/** The map without a route yet. Asks for what the map needs anyway. */
+export function MapWaiting() {
+  const [look] = useState(loadLook);
+  const { ticket } = useMapSource();
+  useSavedParkings();
+  // Most likely the same truck as last time.
+  useTripsByTruck(localStorage.getItem(TRUCK_KEY) ?? "");
+  useEffect(preloadMap, []);
+  return (
+    <div className="relative min-h-0 flex-1 bg-muted">
+      <div className="absolute inset-0">
+        <IdleMap look={look} ticket={ticket} />
+      </div>
+      <div role="status" className="absolute top-3 left-3 rounded-xl border bg-background p-3 shadow-lg">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    </div>
+  );
+}
 
 const selectClass = "h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm";
 
@@ -47,15 +77,12 @@ export function MapView({
     picked === NO_TRUCK ? null : (trucks.find((x) => x.id === picked) ?? trucks.find((x) => x.trip) ?? trucks[0] ?? null);
   const { data: trips = [], isLoading } = useTripsByTruck(truck?.id ?? "");
   // The trip on the way first, then those waiting, oldest first.
-  const open = trips
-    .filter((x) => ACTIVE_STATUSES.includes(x.status) && !x.deletedAt)
-    .sort(
-      (a, b) =>
-        Number(b.id === truck?.trip?.id) - Number(a.id === truck?.trip?.id) || a.createdAt.localeCompare(b.createdAt),
-    );
+  const open = openTrips(trips, truck?.trip?.id);
   const [tripId, setTripId] = useState<string | null>(() => localStorage.getItem(TRIP_KEY));
   const current = open.find((x) => x.id === tripId) ?? open[0];
   const stops = useMemo(() => [...(current?.stops ?? [])].sort((a, b) => a.order - b.order), [current]);
+  const tripsLoading = !!truck && isLoading;
+  const notes = useMapNotes({ ...mapNoteKeys(truck?.id ?? null, stops), enabled: !tripsLoading });
 
   const truckPicker = (
     <div className="flex flex-col gap-1.5">
@@ -98,13 +125,9 @@ export function MapView({
     </div>
   );
 
-  if (truck && isLoading) {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const { previous, loading: previousLoading } = usePreviousStop(truck?.id ?? null, current?.id, truck?.trip?.id);
+
+  if (tripsLoading || notes.loading || previousLoading) return <MapWaiting />;
   return (
     <RouteScreen
       // Its own route per truck and trip.
@@ -112,6 +135,7 @@ export function MapView({
       truckId={truck?.id ?? null}
       loaded={current?.id === truck?.trip?.id && !!truck?.trip?.loaded}
       stops={stops}
+      previous={previous}
       truckPicker={truckPicker}
       onPlan={truck && canPlan(truck) ? (parkings) => onPlan(truck, parkings) : undefined}
     />
@@ -216,7 +240,7 @@ function More({
 
 const iconButton = "rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground";
 
-type Leg = { km: number; minutes: number; /** Driving from the start. */ sum: number };
+type Leg = { km: number };
 
 /**
  * The route's points, moved by dragging or with the arrows. Apart from the
@@ -226,15 +250,12 @@ function RoutePoints({
   trip,
   stops,
   legs,
-  arrival,
   onPointAtMap,
 }: {
   trip: TripRoute;
   stops: TripStop[];
   /** The road to each row; null = the first one, or not on the map. */
   legs: (Leg | null)[];
-  /** Clock time after this much driving. */
-  arrival: (minutes: number) => string;
   onPointAtMap: (id: string) => void;
 }) {
   const t = useTranslations("planner.map");
@@ -243,8 +264,7 @@ function RoutePoints({
   const [findingId, setFindingId] = useState<string | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
-  const { rows } = trip;
-  const first = trip.position ? 1 : 0;
+  const { rows, fixed: first } = trip;
   const list = useRef<HTMLOListElement>(null);
   useGlide(list);
 
@@ -272,7 +292,7 @@ function RoutePoints({
           <Fragment key={rowId}>
             {leg && (
               <li className="ml-3 border-l pl-5 text-xs text-muted-foreground" {...dropHere}>
-                {tMap("km", { km: leg.km })} · {t("duration", hoursMinutes(leg.minutes))}
+                {tMap("km", { km: leg.km })}
               </li>
             )}
             <li
@@ -303,11 +323,7 @@ function RoutePoints({
               )}
               <div className="min-w-0 flex-1 text-sm">
                 <p className="break-words">{labelOf(r)}</p>
-                {leg && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("around", { time: arrival(leg.sum) })}
-                  </p>
-                )}
+                {rowId === trip.previousId && <p className="text-xs text-muted-foreground">{t("previousTrip")}</p>}
                 {!at && (
                   <p className="flex flex-wrap gap-x-3 text-xs">
                     <span className="text-amber-700 dark:text-amber-400">{t("noPlace")}</span>
@@ -386,42 +402,37 @@ function RouteScreen({
   truckId,
   loaded,
   stops,
+  previous,
   truckPicker,
   onPlan,
 }: {
   truckId: string | null;
   loaded: boolean;
   stops: TripStop[];
+  previous: TripStop | null;
   truckPicker: React.ReactNode;
   onPlan?: (parkings: ParkingDraft[]) => void;
 }) {
   const t = useTranslations("planner.map");
   const tMap = useTranslations("planner.parkingMap");
-  const locale = dateFnsLocale(useLocale());
-  const id = useId();
-  const trip = useTripRoute({ truckId, loaded, stops });
+  const trip = useTripRoute({ truckId, loaded, stops, previous });
   /** Parkings ticked for the day plan, not sent there yet. */
   const [picked, setPicked] = useState<ParkingDraft[]>([]);
   const [placing, setPlacing] = useState<string | null>(null);
-  const [startText, setStartText] = useState(() => toLocalInput(new Date().toISOString()));
-  const [driven, setDriven] = useState(0);
 
-  const start = startText ? new Date(startText) : new Date();
-  const duration = (min: number) => t("duration", hoursMinutes(min));
-  const clock = (min: number) => format(addMinutes(start, min), "EEEEEE dd.MM, HH:mm", { locale });
+  /** The truck at the wheel, without breaks; on a long way minutes say nothing. */
+  const driving = (min: number) =>
+    min < 600 ? t("duration", hoursMinutes(min)) : t("hours", { h: Math.round(min / 60) });
   const { route, vehicle, rows } = trip;
-  const total = route && planDrive(route.minutes, driven * 60);
 
-  // Leg and arrival of each row that is on the map.
+  // The road to each row that is on the map.
   const legs = useMemo(() => {
     let i = -1;
-    let sum = 0;
     return rows.map((r) => {
       if (!(r.stop ?? r.via)!.at) return null;
       const leg = i >= 0 ? route?.legs[i] : undefined;
       i++;
-      sum += leg?.minutes ?? 0;
-      return leg ? { ...leg, sum } : null;
+      return leg ?? null;
     });
   }, [rows, route]);
 
@@ -433,9 +444,8 @@ function RouteScreen({
         {truckPicker}
             <RoutePoints
               trip={trip}
-              stops={stops}
+              stops={previous ? [previous, ...stops] : stops}
               legs={legs}
-              arrival={(min) => clock(planDrive(min, driven * 60).total)}
               onPointAtMap={setPlacing}
             />
         <div className="flex items-end gap-1.5">
@@ -460,33 +470,30 @@ function RouteScreen({
           </Button>
         </div>
         {!rows.length && <p className="text-xs text-muted-foreground">{t("empty")}</p>}
-        {route && total && !trip.routing ? (
+        {route && !trip.routing ? (
           <div
             // Numbers of a new route come in softly.
-            key={`${route.km}:${total.total}`}
+            key={route.km}
             className="animate-in fade-in slide-in-from-bottom-1 border-t pt-3 duration-300 motion-reduce:animate-none"
-            role="status"
           >
-            <p className="flex items-baseline gap-2">
-              <span className="text-2xl font-semibold tabular-nums">{duration(total.total)}</span>
-              <span className="text-sm text-muted-foreground tabular-nums">{tMap("km", { km: route.km })}</span>
+            <p className="flex items-baseline justify-between gap-2" role="status">
+              <span className="text-2xl font-semibold tabular-nums">{tMap("km", { km: route.km })}</span>
+              <span className="text-xs text-muted-foreground tabular-nums" title={t("driving")}>
+                ≈ {driving(route.minutes)}
+              </span>
             </p>
-            <p className="text-sm">
-              {t("arrival")} {clock(total.total)}
-            </p>
-            {total.breaks + total.rests > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("driving")} {duration(route.minutes)} · {t("breaksList", { breaks: total.breaks, rests: total.rests })}
+            {trip.empty && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                <span aria-hidden="true" className="h-1 w-4 rounded-full bg-orange-600" />
+                {t("emptyKm", { empty: trip.empty.km, loaded: Math.max(0, route.km - trip.empty.km) })}
               </p>
             )}
-            <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-              {tMap("pullHint")}
-              {trip.changed && (
-                <button type="button" className="text-primary hover:underline" onClick={trip.reset}>
-                  {tMap("resetRoute")}
-                </button>
-              )}
-            </p>
+            <RouteLimits limits={route.limits} />
+            {trip.changed && (
+              <button type="button" className="mt-1 text-xs text-primary hover:underline" onClick={trip.reset}>
+                {tMap("resetRoute")}
+              </button>
+            )}
           </div>
         ) : (
           <RouteStatus trip={trip} />
@@ -505,39 +512,12 @@ function RouteScreen({
           />
         </More>
       )}
-      <More icon={Clock} title={t("time")}>
-            <label htmlFor={`${id}-start`} className="text-xs text-muted-foreground">
-              {t("start")}
-            </label>
-            <Input
-              id={`${id}-start`}
-              type="datetime-local"
-              className="h-8"
-              value={startText}
-              onChange={(e) => setStartText(e.target.value)}
-            />
-            <label htmlFor={`${id}-driven`} className="text-xs text-muted-foreground">
-              {t("driven")}
-            </label>
-            <select
-              id={`${id}-driven`}
-              className={selectClass}
-              value={driven}
-              onChange={(e) => setDriven(Number(e.target.value))}
-            >
-              {Array.from({ length: 10 }, (_, h) => (
-                <option key={h} value={h}>
-                  {t("hours", { h })}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-muted-foreground">{t("timeNote")}</p>
-      </More>
       <More icon={Ruler} title={t("vehicle")}>
             <div className="grid grid-cols-3 gap-2">
               {(["height", "length", "weight"] as const).map((k) => (
                 <SizeField
-                  key={k}
+                  // A size set on the phone comes in too.
+                  key={`${k}:${vehicle[k]}`}
                   label={t(k)}
                   value={vehicle[k]}
                   limits={VEHICLE_LIMITS[k]}
@@ -559,6 +539,7 @@ function RouteScreen({
   return (
     <ParkingMapBody
       trip={trip}
+      truckId={truckId}
       placing={placing}
       onPlacing={setPlacing}
       parkings={picked}
@@ -570,6 +551,7 @@ function RouteScreen({
       }}
       onClear={() => setPicked([])}
       panel={panel}
+      expandable
     />
   );
 }

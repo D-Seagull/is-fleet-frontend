@@ -33,7 +33,7 @@ import { ManagerPicker } from "@/components/planner/manager-picker";
 import { teamOf, trucksInPick, type PlannerPick } from "@/lib/planner-scope";
 import { ManagerStrip } from "@/components/planner/manager-strip";
 import { CalendarView } from "@/components/planner/calendar-view";
-import { MapView } from "@/components/planner/map-view";
+import { MapView, MapWaiting, preloadMap } from "@/components/planner/map-view";
 import type { ParkingDraft } from "@/lib/day-plan";
 import { enqueueMessage } from "@/lib/message-outbox";
 import { composeShiftMessage } from "@/lib/shift-trip";
@@ -421,6 +421,7 @@ export default function PlannerPage() {
                 key={v}
                 type="button"
                 onClick={() => pickView(v)}
+                onPointerEnter={v === "map" ? preloadMap : undefined}
                 aria-pressed={view === v}
                 className={cn(
                   "flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors",
@@ -474,7 +475,9 @@ export default function PlannerPage() {
         />
       </div>
 
-      {isLoading ? (
+      {isLoading && view === "map" ? (
+        <MapWaiting />
+      ) : isLoading ? (
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>

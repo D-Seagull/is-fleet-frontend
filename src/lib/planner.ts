@@ -334,14 +334,15 @@ export function flowIndex(status: TripStatus, loaded: boolean): number {
  */
 export function flowSteps(history: {
   createdAt: string;
-  events: { to: TripStatus; at: string }[];
+  events: { to: TripStatus; at: string; atUnloading?: boolean }[];
 }): { step: FlowStep; state: "done" | "current" | "ahead"; at: string | null }[] {
   const at: (string | null)[] = FLOW_STEPS.map(() => null);
   at[0] = history.createdAt;
   let current = 0;
   let loaded = false;
   for (const e of history.events) {
-    loaded = loadedAfter(e.to, loaded);
+    // On site the event itself may say which place.
+    loaded = e.atUnloading ?? loadedAfter(e.to, loaded);
     const i = flowIndex(e.to, loaded);
     for (let j = i + 1; j < at.length; j++) at[j] = null;
     at[i] = e.at;

@@ -315,6 +315,7 @@ export function CalendarView({
     if (scroller.current) scroller.current.scrollLeft = 0;
     setRange({ from: start, days: n });
   };
+  const todayAt = days.indexOf(today);
   const reset = (p: Exclude<Span, "custom">) => show(p, weekStart(today), p === "queue" ? null : p);
   /** "Today": the same period, from this week (a custom one keeps its length). */
   const [customDays, setCustomDays] = useState(7);
@@ -405,9 +406,20 @@ export function CalendarView({
         >
           <div
             // overflow-clip, not hidden: sticky header and truck column stay live.
-            className="mx-4 grid overflow-clip rounded-xl border text-sm"
+            className="relative mx-4 grid overflow-clip rounded-xl border text-sm"
             style={{ gridTemplateColumns: cols, minWidth: truckCol + count * dayWidth }}
           >
+            {/* Today, over every row: free days, trips and weekends alike. */}
+            {todayAt >= 0 && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 z-[2] border-x border-primary/50 bg-primary/7"
+                style={{
+                  left: `calc(${truckCol}px + (100% - ${truckCol}px) * ${todayAt / count})`,
+                  width: `calc((100% - ${truckCol}px) / ${count})`,
+                }}
+              />
+            )}
             {/* Header */}
             <div className="sticky top-0 left-0 z-30 flex items-center border-r border-b bg-muted px-2">
               <div role="group" aria-label={t("density.label")} className="flex rounded-md border bg-background/60 p-0.5">
@@ -439,7 +451,7 @@ export function CalendarView({
                   "sticky top-0 z-20 border-r border-b bg-muted py-1.5 text-center text-xs text-muted-foreground last:border-r-0",
                   density !== "full" && "flex flex-col justify-center leading-tight",
                   isShaded(d) && "bg-[color-mix(in_oklab,var(--color-foreground)_7%,var(--color-muted))]",
-                  d === today && "bg-[color-mix(in_oklab,var(--color-primary)_12%,var(--color-muted))] font-semibold text-primary",
+                  d === today && "bg-[color-mix(in_oklab,var(--color-primary)_30%,var(--color-muted))] font-semibold text-foreground",
                   // Where the dragged trip would be.
                   previewSpan &&
                     previewSpan.first <= d &&
@@ -490,7 +502,6 @@ export function CalendarView({
                       {...shared}
                       cells={row.cells}
                       span={count}
-                      today={today}
                       canPlan={canPlan(truck)}
                       onOpenPlan={(date) => onOpenPlan(truck, date)}
                       onDeleteDraft={(date) => onDeleteDraft(truck, date)}
@@ -613,7 +624,6 @@ function TruckRow({
   lanes,
   cells,
   span,
-  today,
   canPlan,
   dim,
   setFocus,
@@ -632,7 +642,6 @@ function TruckRow({
   lanes: number;
   cells: CalendarCell[];
   span: number;
-  today: string;
   canPlan: boolean;
   dim: (tripId: string | undefined) => string | false;
   setFocus: (id: string | null) => void;
@@ -695,7 +704,6 @@ function TruckRow({
           cell={cell}
           first={!!cell.bar && (i === cell.bar.start && !cell.bar.cutStart)}
           last={!!cell.bar && (i === cell.bar.end && !cell.bar.cutEnd)}
-          today={cell.date === today}
           canPlan={canPlan}
           dim={dim}
           onFocus={setFocus}
@@ -796,7 +804,6 @@ function DayCell({
   cell,
   first,
   last,
-  today,
   canPlan,
   dim: dimOf,
   onFocus,
@@ -808,7 +815,6 @@ function DayCell({
   cell: CalendarCell;
   first: boolean;
   last: boolean;
-  today: boolean;
   canPlan: boolean;
   dim: (tripId: string | undefined) => string | false;
   onFocus: (tripId: string | null) => void;
@@ -843,7 +849,6 @@ function DayCell({
         bar && first && "shadow-[inset_1.5px_0_0_var(--tc)]",
         bar && last && "shadow-[inset_-1.5px_0_0_var(--tc)]",
         bar && first && last && "shadow-[inset_1.5px_0_0_var(--tc),inset_-1.5px_0_0_var(--tc)]",
-        today && !cell.bar && "bg-primary/5",
         dim,
         dropCls,
       )}

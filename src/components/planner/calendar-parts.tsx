@@ -16,7 +16,7 @@ export const TONES = [
 /** Stops as coloured circles with an icon. */
 const STOP: Record<StopKind, { icon: LucideIcon; cls: string }> = {
   loading: { icon: ArrowDownToLine, cls: "bg-green-700 text-white dark:bg-green-400 dark:text-green-950" },
-  customs: { icon: Stamp, cls: "bg-orange-700 text-white dark:bg-orange-400 dark:text-orange-950" },
+  customs: { icon: Stamp, cls: "bg-orange-500 text-orange-950 dark:bg-orange-400" },
   waypoint: { icon: MapPin, cls: "bg-amber-400 text-amber-950 dark:bg-yellow-300 dark:text-yellow-950" },
   unloading: { icon: ArrowUpFromLine, cls: "bg-red-700 text-white dark:bg-red-400 dark:text-red-950" },
 };
