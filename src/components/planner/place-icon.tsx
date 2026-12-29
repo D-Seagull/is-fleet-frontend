@@ -56,23 +56,15 @@ export function drawSign(category: Category, confirmed: boolean, scale: number):
   c.lineCap = "round";
 
   const body = new Path2D();
-  body.roundRect(6, 6, 28, 28, 8);
-  const tip = new Path2D("M14 32L20 41L26 32Z");
+  body.roundRect(7, 7, 26, 26, 7);
+  body.addPath(new Path2D("M15 31L20 39.5L25 31Z"));
   c.save();
   c.shadowColor = "rgba(15, 23, 42, 0.35)";
   c.shadowBlur = 3 * scale;
   c.shadowOffsetY = scale;
-  c.fillStyle = "#ffffff";
-  c.fill(tip);
+  c.fillStyle = CATEGORY_COLOR[category];
   c.fill(body);
   c.restore();
-  c.fillStyle = "#ffffff";
-  c.fill(tip);
-  c.fillStyle = CATEGORY_COLOR[category];
-  c.fill(new Path2D("M16 31L20 38L24 31Z"));
-  const inner = new Path2D();
-  inner.roundRect(8, 8, 24, 24, 6);
-  c.fill(inner);
 
   c.fillStyle = "#ffffff";
   c.strokeStyle = "#ffffff";
@@ -93,10 +85,7 @@ export function drawSign(category: Category, confirmed: boolean, scale: number):
 
   if (confirmed) {
     c.beginPath();
-    c.arc(32, 8, 7, 0, 2 * Math.PI);
-    c.fill();
-    c.beginPath();
-    c.arc(32, 8, 5.5, 0, 2 * Math.PI);
+    c.arc(32, 8, 6.5, 0, 2 * Math.PI);
     c.fillStyle = "#f59e0b";
     c.fill();
     c.lineWidth = 1.8;

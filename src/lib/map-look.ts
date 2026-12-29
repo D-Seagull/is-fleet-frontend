@@ -3,7 +3,7 @@ export const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "";
 /** Without a key Google draws only a trial map, good for a look while developing. */
 export const HAS_GOOGLE = !!GOOGLE_KEY || process.env.NODE_ENV === "development";
 
-/** "truck" and "satellite" are HERE's, as the server names them; "osm" = the free map. */
+/** "truck" and "satellite" are HERE's, as the server names them; "osm" = the free map, with house numbers. */
 export type MapView = "google" | "googleSatellite" | "truck" | "satellite" | "osm";
 export const MAP_VIEWS: readonly MapView[] = HAS_GOOGLE
   ? ["google", "googleSatellite", "truck", "osm"]
