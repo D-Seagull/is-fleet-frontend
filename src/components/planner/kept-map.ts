@@ -77,11 +77,7 @@ function addIcons(m: MapLibreMap) {
   const c = plate.getContext("2d")!;
   c.scale(px, px);
   c.beginPath();
-  c.roundRect(1, 1, 26, 26, 9);
-  c.fillStyle = "#ffffff";
-  c.fill();
-  c.beginPath();
-  c.roundRect(3, 3, 22, 22, 7);
+  c.roundRect(2, 2, 24, 24, 8);
   c.fillStyle = "#334155";
   c.fill();
   // Only the middle stretches with the number, the corners stay round.
@@ -185,7 +181,7 @@ async function loadFree(k: KeptMap) {
     if (style.glyphs) m.setGlyphs(style.glyphs);
     if (typeof style.sprite === "string") m.setSprite(style.sprite);
     for (const [id, source] of Object.entries(style.sources)) m.addSource(id, source);
-    const under = m.getLayer(HERE_BASE) ? HERE_BASE : "route-edge";
+    const under = m.getLayer(HERE_BASE) ? HERE_BASE : "route";
     for (const layer of style.layers) m.addLayer(layer, under);
     if (CUSTOM_STYLE) {
       const font = style.layers.map((l) => (l.type === "symbol" ? l.layout?.["text-font"] : null)).findLast(Array.isArray);
@@ -239,7 +235,7 @@ export function applyLook(k: KeptMap, look = k.look, ticket = k.ticket) {
         attribution: "© HERE",
       });
       const layer = { id: HERE_BASE, type: "raster", source: HERE_BASE, paint: { "raster-fade-duration": 0 } } as const;
-      m.addLayer(layer, m.getLayer(HERE_TRAFFIC) ? HERE_TRAFFIC : "route-edge");
+      m.addLayer(layer, m.getLayer(HERE_TRAFFIC) ? HERE_TRAFFIC : "route");
     }
     // The same address again would only load it all twice.
     else if (source.tiles[0] !== tiles[0]) source.setTiles(tiles);
@@ -251,7 +247,7 @@ export function applyLook(k: KeptMap, look = k.look, ticket = k.ticket) {
       tileSize: 512,
       maxzoom: 19,
     });
-    m.addLayer({ id: HERE_TRAFFIC, type: "raster", source: HERE_TRAFFIC }, "route-edge");
+    m.addLayer({ id: HERE_TRAFFIC, type: "raster", source: HERE_TRAFFIC }, "route");
   }
   for (const id of k.free ?? []) show(m, id, !base);
   show(m, HERE_BASE, base);
@@ -271,7 +267,7 @@ function lastCamera(): { center: [number, number]; zoom: number } {
 }
 
 function addLayers(m: MapLibreMap) {
-  m.addSource("route", { type: "geojson", data: lineOf([]), attribution: "Route © HERE" });
+  m.addSource("route", { type: "geojson", data: lineOf([]), attribution: "Route © TomTom" });
   // From afar near places are one plate with their number.
   addIcons(m);
   m.addSource("places", {
@@ -282,17 +278,6 @@ function addLayers(m: MapLibreMap) {
     clusterMaxZoom: 8,
     clusterRadius: 34,
   });
-  // White edge: a blue line is lost on a satellite picture.
-  m.addLayer({
-    id: "route-edge",
-    type: "line",
-    source: "route",
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: {
-      "line-color": "#ffffff",
-      "line-width": ["interpolate", ["linear"], ["zoom"], 5, 7, 12, 12],
-    },
-  });
   m.addLayer({
     id: "route",
     type: "line",
@@ -300,7 +285,7 @@ function addLayers(m: MapLibreMap) {
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": ["case", ["get", "empty"], "#ea580c", "#1a63f5"],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 5, 4, 12, 8],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 5, 5, 12, 8],
     },
   });
   m.addSource("ruler", { type: "geojson", data: lineOf([]) });
