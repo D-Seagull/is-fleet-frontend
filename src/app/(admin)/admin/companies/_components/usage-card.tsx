@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { AdminId } from "@/components/admin-id";
+import { UserDeleteButton } from "./user-delete-button";
 import {
   Select,
   SelectContent,
@@ -189,8 +190,11 @@ function NeverSignedInList({ drivers }: { drivers: NeverDriver[] }) {
                     </span>
                     <AdminId id={d.id} />
                   </span>
-                  <span className="shrink-0 text-muted-foreground tabular-nums">
-                    {d.phone ?? "—"}
+                  <span className="flex shrink-0 items-center gap-1">
+                    <span className="text-muted-foreground tabular-nums">
+                      {d.phone ?? "—"}
+                    </span>
+                    <UserDeleteButton userId={d.id} />
                   </span>
                 </li>
               ))}

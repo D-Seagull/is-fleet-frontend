@@ -303,3 +303,8 @@
     animation: status-pulse 1.8s ease-out infinite;
   }
 }
+
+/* Planner map over Google's: its logo and © line at the bottom stay in view. */
+.over-google .maplibregl-ctrl-bottom-right {
+  bottom: 16px;
+}

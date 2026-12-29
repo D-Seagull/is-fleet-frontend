@@ -1,6 +1,15 @@
-/** HERE's looks of the map, as the server names them; "osm" = the free map. */
-export const MAP_VIEWS = ["normal", "truck", "satellite", "terrain", "night", "osm"] as const;
-export type MapView = (typeof MAP_VIEWS)[number];
+/** The key of Google's map; the browser shows it anyway, Google lets it work only on our site. */
+export const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "";
+/** Without a key Google draws only a trial map, good for a look while developing. */
+export const HAS_GOOGLE = !!GOOGLE_KEY || process.env.NODE_ENV === "development";
+
+/** "truck" and "satellite" are HERE's, as the server names them; "osm" = the free map. */
+export type MapView = "google" | "googleSatellite" | "truck" | "satellite" | "osm";
+export const MAP_VIEWS: readonly MapView[] = HAS_GOOGLE
+  ? ["google", "googleSatellite", "truck", "osm"]
+  : ["truck", "satellite", "osm"];
+export const isGoogle = (view: MapView) => view === "google" || view === "googleSatellite";
+export const SATELLITE: MapView = HAS_GOOGLE ? "googleSatellite" : "satellite";
 
 export interface MapLook {
   view: MapView;
@@ -10,7 +19,7 @@ export interface MapLook {
   traffic: boolean;
 }
 
-export const DEFAULT_LOOK: MapLook = { view: "truck", signs: true, traffic: false };
+export const DEFAULT_LOOK: MapLook = { view: MAP_VIEWS[0], signs: true, traffic: false };
 const KEY = "planner.map.look";
 
 /** What this person chose last time on this computer. */

@@ -798,11 +798,10 @@
       "expand": "Pełny ekran",
       "shrink": "Zamknij pełny ekran",
       "views": {
-        "normal": "Zwykła",
+        "google": "Google",
+        "googleSatellite": "Google satelita",
         "truck": "Ciężarowa",
         "satellite": "Satelita",
-        "terrain": "Teren",
-        "night": "Ciemna",
         "osm": "OSM"
       },
       "signs": "Znaki ograniczeń",
@@ -1493,6 +1492,33 @@
           "groups": "Grup",
           "messages": "Wiadomości",
           "documents": "Dokumentów",
+          "files": "Plików w magazynie"
+        }
+      },
+      "userDelete": {
+        "button": "Usuń na zawsze",
+        "dialogTitle": "Usunąć „{name}” na zawsze?",
+        "dialogBody": "Zniknie osoba i wszystko, co z nią związane: jej trasy w całości, utworzone przez nią grupy, wiadomości, dokumenty, pliki, oceny i tokeny. Tego nie da się cofnąć. Serwer najpierw wykonuje próbę i ją cofa.",
+        "checking": "Sprawdzam, co zostanie usunięte…",
+        "willDelete": "Zostanie usunięte:",
+        "wholeWarning": "Trasy, w których jest kierowcą lub menedżerem, oraz utworzone przez nią grupy znikną w całości — razem z wiadomościami innych osób.",
+        "confirmPrompt": "Aby potwierdzić, wpisz imię: <b>{name}</b>",
+        "confirm": "Usuń na zawsze",
+        "deleted": "„{name}” usunięto",
+        "filesFailed": "Nie udało się usunąć {n} plików z magazynu — pozostały",
+        "error": "Nie udało się usunąć",
+        "dryRunFailed": "Próba nie powiodła się — prawdziwe usunięcie też się nie uda:",
+        "gate": {
+          "self": "To Twoje własne konto",
+          "systemUser": "To konto systemowe „IS Fleet”",
+          "admin": "To konto administratora platformy"
+        },
+        "count": {
+          "trips": "Tras",
+          "groups": "Grup",
+          "messages": "Wiadomości",
+          "documents": "Dokumentów",
+          "alarms": "Alarmów",
           "files": "Plików w magazynie"
         }
       }

@@ -798,11 +798,10 @@
       "expand": "Vollbild",
       "shrink": "Vollbild beenden",
       "views": {
-        "normal": "Standard",
+        "google": "Google",
+        "googleSatellite": "Google Satellit",
         "truck": "Lkw",
         "satellite": "Satellit",
-        "terrain": "Gelände",
-        "night": "Dunkel",
         "osm": "OSM"
       },
       "signs": "Verbotsschilder",
@@ -1493,6 +1492,33 @@
           "groups": "Gruppen",
           "messages": "Nachrichten",
           "documents": "Dokumente",
+          "files": "Dateien im Speicher"
+        }
+      },
+      "userDelete": {
+        "button": "Endgültig löschen",
+        "dialogTitle": "„{name}“ endgültig löschen?",
+        "dialogBody": "Die Person verschwindet mit allem, was an ihr hängt: ihre Fahrten vollständig, von ihr erstellte Gruppen, ihre Nachrichten, Dokumente, Dateien, Bewertungen und Tokens. Das lässt sich nicht rückgängig machen. Der Server macht zuerst einen Probelauf und setzt ihn zurück.",
+        "checking": "Prüfe, was gelöscht wird…",
+        "willDelete": "Wird gelöscht:",
+        "wholeWarning": "Fahrten, bei denen sie Fahrer oder Manager ist, und von ihr erstellte Gruppen verschwinden vollständig — samt Nachrichten anderer darin.",
+        "confirmPrompt": "Geben Sie zur Bestätigung den Namen ein: <b>{name}</b>",
+        "confirm": "Endgültig löschen",
+        "deleted": "„{name}“ gelöscht",
+        "filesFailed": "{n} Dateien konnten nicht aus dem Speicher entfernt werden und bleiben dort",
+        "error": "Löschen fehlgeschlagen",
+        "dryRunFailed": "Der Probelauf ist fehlgeschlagen — das echte Löschen würde ebenfalls scheitern:",
+        "gate": {
+          "self": "Das ist Ihr eigenes Konto",
+          "systemUser": "Das ist das Systemkonto „IS Fleet“",
+          "admin": "Das ist ein Plattform-Administratorkonto"
+        },
+        "count": {
+          "trips": "Fahrten",
+          "groups": "Gruppen",
+          "messages": "Nachrichten",
+          "documents": "Dokumente",
+          "alarms": "Alarme",
           "files": "Dateien im Speicher"
         }
       }

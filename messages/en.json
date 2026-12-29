@@ -798,11 +798,10 @@
       "expand": "Full screen",
       "shrink": "Exit full screen",
       "views": {
-        "normal": "Standard",
+        "google": "Google",
+        "googleSatellite": "Google satellite",
         "truck": "Truck",
         "satellite": "Satellite",
-        "terrain": "Terrain",
-        "night": "Dark",
         "osm": "OSM"
       },
       "signs": "Restriction signs",
@@ -1493,6 +1492,33 @@
           "groups": "Groups",
           "messages": "Messages",
           "documents": "Documents",
+          "files": "Files in storage"
+        }
+      },
+      "userDelete": {
+        "button": "Delete permanently",
+        "dialogTitle": "Delete “{name}” permanently?",
+        "dialogBody": "The person goes with everything on them: their trips whole, the groups they created, their messages, documents, files, ratings and tokens. This can’t be undone. The server does a dry run first and rolls it back.",
+        "checking": "Checking what will be deleted…",
+        "willDelete": "Will be deleted:",
+        "wholeWarning": "Trips where they are the driver or manager, and the groups they created, go whole — including other people’s messages in them.",
+        "confirmPrompt": "To confirm, type the name: <b>{name}</b>",
+        "confirm": "Delete permanently",
+        "deleted": "“{name}” deleted",
+        "filesFailed": "{n} files could not be removed from storage and remain there",
+        "error": "Could not delete",
+        "dryRunFailed": "The dry run failed — the real delete would fail too:",
+        "gate": {
+          "self": "This is your own account",
+          "systemUser": "This is the “IS Fleet” system account",
+          "admin": "This is a platform administrator account"
+        },
+        "count": {
+          "trips": "Trips",
+          "groups": "Groups",
+          "messages": "Messages",
+          "documents": "Documents",
+          "alarms": "Alarms",
           "files": "Files in storage"
         }
       }
