@@ -38,7 +38,7 @@ import {
   type PlaceFacts,
 } from "@/hooks/use-road-places";
 import { externalLinkClick } from "@/lib/open-external";
-import { loadLook, MAP_VIEWS, saveLook, type MapLook, type MapView } from "@/lib/map-look";
+import { HAS_GOOGLE, isGoogle, loadLook, MAP_VIEWS, SATELLITE, saveLook, type MapLook, type MapView } from "@/lib/map-look";
 import { MAX_PARKINGS, type ParkingDraft } from "@/lib/day-plan";
 import {
   CATEGORIES,
@@ -722,7 +722,7 @@ export function ParkingMapBody({
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col items-start gap-2">
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5 *:shadow-md">
-            {source.here && (
+            {(source.here || HAS_GOOGLE) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -741,7 +741,7 @@ export function ParkingMapBody({
                 <DropdownMenuContent align="start">
                   <DropdownMenuLabel>{t("mapView")}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup value={look.view} onValueChange={(v) => setLook({ view: v as MapView })}>
-                    {MAP_VIEWS.map((v) => (
+                    {MAP_VIEWS.filter((v) => source.here || isGoogle(v) || v === "osm").map((v) => (
                       <DropdownMenuRadioItem key={v} value={v} onSelect={(e) => e.preventDefault()}>
                         {t(`views.${v}`)}
                       </DropdownMenuRadioItem>
@@ -753,7 +753,7 @@ export function ParkingMapBody({
                       key={k}
                       checked={look[k]}
                       // The signs are drawn into HERE's own pictures.
-                      disabled={k === "signs" && look.view === "osm"}
+                      disabled={k === "signs" && (look.view === "osm" || isGoogle(look.view))}
                       onCheckedChange={(on) => setLook({ [k]: on === true })}
                       onSelect={(e) => e.preventDefault()}
                     >
@@ -1125,7 +1125,7 @@ export function ParkingMapBody({
                         className="text-primary hover:underline"
                         onClick={() => {
                           // Only for this look; the usual view stays the usual one.
-                          keepLook({ ...look, view: "satellite" });
+                          keepLook({ ...look, view: SATELLITE });
                           setFocus({ at: [selected.lat, selected.lng] });
                         }}
                       >

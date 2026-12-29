@@ -11,11 +11,11 @@ describe("map look", () => {
 
   it("remembers the choice", () => {
     expect(loadLook()).toEqual(DEFAULT_LOOK);
-    saveLook({ view: "night", signs: false, traffic: true });
-    expect(loadLook()).toEqual({ view: "night", signs: false, traffic: true });
+    saveLook({ view: "osm", signs: false, traffic: true });
+    expect(loadLook()).toEqual({ view: "osm", signs: false, traffic: true });
   });
 
-  it.each(["{", "null", '{"view":"moon","signs":1}'])("starts over from a broken one: %s", (text) => {
+  it.each(["{", "null", '{"view":"night"}', '{"view":"moon","signs":1}'])("starts over from a broken one: %s", (text) => {
     kept = text;
     expect(loadLook()).toEqual(DEFAULT_LOOK);
   });

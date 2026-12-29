@@ -798,11 +798,10 @@
       "expand": "Pełny ekran",
       "shrink": "Zamknij pełny ekran",
       "views": {
-        "normal": "Zwykła",
+        "google": "Google",
+        "googleSatellite": "Google satelita",
         "truck": "Ciężarowa",
         "satellite": "Satelita",
-        "terrain": "Teren",
-        "night": "Ciemna",
         "osm": "OSM"
       },
       "signs": "Znaki ograniczeń",

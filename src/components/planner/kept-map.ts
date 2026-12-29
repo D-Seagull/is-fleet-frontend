@@ -7,7 +7,8 @@ import maplibregl, {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { drawSign } from "@/components/planner/place-icon";
-import type { MapLook } from "@/lib/map-look";
+import { googleUnder, type GoogleUnder } from "@/components/planner/google-under";
+import { isGoogle, type MapLook } from "@/lib/map-look";
 import { CATEGORIES, type Category, type LatLng, type MapPlace } from "@/lib/road-places";
 
 /** Free OpenStreetMap tiles; another provider's style goes in the env variable. */
@@ -56,12 +57,6 @@ const HERE_BASE = "here-base";
 const HERE_TRAFFIC = "here-traffic";
 /** So many failed pictures in a row = HERE is down. */
 const HERE_FAILS = 5;
-
-/**
- * A dense screen gets twice the pixels, four times the pictures. Not worth it
- * for Windows' usual 125 %.
- */
-const isSharp = () => window.devicePixelRatio >= 1.5;
 
 function hereTiles(layer: string, query: (string | false)[]): string[] {
   return [`${API_URL}/road-places/here/${layer}/{z}/{x}/{y}?${query.filter(Boolean).join("&")}`];
@@ -162,6 +157,9 @@ export interface KeptMap {
   on: { readonly current: MapHandlers | null } | null;
   look: MapLook | null;
   ticket: Ticket;
+  /** Made when somebody first looks at it. */
+  google: GoogleUnder | null;
+  googleDown: boolean;
   /** HERE stopped answering. */
   hereDown: boolean;
   fails: number;
@@ -205,20 +203,39 @@ async function loadFree(k: KeptMap) {
 /** Shows the chosen look; a layer that isn't shown loads nothing and costs nothing. */
 export function applyLook(k: KeptMap, look = k.look, ticket = k.ticket) {
   Object.assign(k, { look, ticket });
-  if (!look || ticket === undefined) return;
+  if (!look) return;
   const m = k.map;
+  const google = isGoogle(look.view) && !k.googleDown;
+  if (google) {
+    k.google ??= googleUnder(m, k.box, () => {
+      k.googleDown = true;
+      applyLook(k);
+    });
+  }
+  k.google?.show(google ? { satellite: look.view === "googleSatellite", traffic: look.traffic } : null);
+  // Google lies under this map: nothing may cover it, nor its © line below.
+  show(m, "land", !google);
+  k.box.classList.toggle("over-google", google);
+  if (google) {
+    for (const id of [HERE_BASE, HERE_TRAFFIC, ...(k.free ?? [])]) show(m, id, false);
+    return;
+  }
+  if (ticket === undefined) return;
   const here = !!ticket && !k.hereDown;
   const base = here && look.view !== "osm";
+  // Google's looks end up here when it doesn't answer.
+  const view = isGoogle(look.view) ? (look.view === "google" ? "truck" : "satellite") : look.view;
   if (base) {
-    const sharp = isSharp();
-    const tiles = hereTiles(look.view, [`ticket=${ticket}`, sharp && "sharp=1", look.signs && "signs=1"]);
+    const tiles = hereTiles(view, [`ticket=${ticket}`, "sharp=1", look.signs && "signs=1"]);
     const source = m.getSource<RasterTileSource>(HERE_BASE);
     if (!source) {
       m.addSource(HERE_BASE, {
         type: "raster",
         tiles,
-        tileSize: sharp ? 256 : 512,
-        maxzoom: sharp ? 20 : 19,
+        // Twice the pixels on any screen: between two zooms a picture is
+        // stretched, and names and signs of a plain one get blurred.
+        tileSize: 256,
+        maxzoom: 20,
         attribution: "© HERE",
       });
       const layer = { id: HERE_BASE, type: "raster", source: HERE_BASE, paint: { "raster-fade-duration": 0 } } as const;
@@ -254,7 +271,7 @@ function lastCamera(): { center: [number, number]; zoom: number } {
 }
 
 function addLayers(m: MapLibreMap) {
-  m.addSource("route", { type: "geojson", data: lineOf([]), attribution: "© HERE" });
+  m.addSource("route", { type: "geojson", data: lineOf([]), attribution: "Route © HERE" });
   // From afar near places are one plate with their number.
   addIcons(m);
   m.addSource("places", {
@@ -447,10 +464,13 @@ function listen(k: KeptMap) {
 
 function createMap(parent: HTMLElement): KeptMap {
   const box = document.createElement("div");
-  box.className = "h-full w-full";
+  box.className = "relative h-full w-full";
   parent.append(box);
+  const ours = document.createElement("div");
+  Object.assign(ours.style, { position: "absolute", inset: "0" });
+  box.append(ours);
   const map = new maplibregl.Map({
-    container: box,
+    container: ours,
     style: {
       version: 8,
       glyphs: GLYPHS,
@@ -479,6 +499,8 @@ function createMap(parent: HTMLElement): KeptMap {
     on: null,
     look: null,
     ticket: undefined,
+    google: null,
+    googleDown: false,
     hereDown: false,
     fails: 0,
     free: null,
@@ -507,6 +529,7 @@ function createMap(parent: HTMLElement): KeptMap {
   k.destroy = () => {
     k.gone = true;
     unlisten();
+    k.google?.destroy();
     map.remove();
   };
   return k;
@@ -525,7 +548,7 @@ export function takeMap(parent: HTMLElement, on: KeptMap["on"] = null): KeptMap 
   parent.append(kept.box);
   kept.map.resize();
   kept.on = on;
-  // Perhaps HERE is back.
+  // Perhaps it is back.
   kept.hereDown = false;
   kept.fails = 0;
   return kept;

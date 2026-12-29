@@ -798,11 +798,10 @@
       "expand": "Vollbild",
       "shrink": "Vollbild beenden",
       "views": {
-        "normal": "Standard",
+        "google": "Google",
+        "googleSatellite": "Google Satellit",
         "truck": "Lkw",
         "satellite": "Satellit",
-        "terrain": "Gelände",
-        "night": "Dunkel",
         "osm": "OSM"
       },
       "signs": "Verbotsschilder",

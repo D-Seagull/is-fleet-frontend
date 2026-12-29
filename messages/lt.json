@@ -798,11 +798,10 @@
       "expand": "Visas ekranas",
       "shrink": "Sumažinti žemėlapį",
       "views": {
-        "normal": "Įprastas",
+        "google": "Google",
+        "googleSatellite": "Google palydovas",
         "truck": "Sunkvežimiams",
         "satellite": "Palydovas",
-        "terrain": "Reljefas",
-        "night": "Tamsus",
         "osm": "OSM"
       },
       "signs": "Apribojimų ženklai",

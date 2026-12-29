@@ -798,11 +798,10 @@
       "expand": "На весь екран",
       "shrink": "Згорнути карту",
       "views": {
-        "normal": "Звичайна",
+        "google": "Google",
+        "googleSatellite": "Google супутник",
         "truck": "Вантажна",
         "satellite": "Супутник",
-        "terrain": "Рельєф",
-        "night": "Темна",
         "osm": "OSM"
       },
       "signs": "Знаки обмежень",

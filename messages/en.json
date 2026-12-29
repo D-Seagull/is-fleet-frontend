@@ -798,11 +798,10 @@
       "expand": "Full screen",
       "shrink": "Exit full screen",
       "views": {
-        "normal": "Standard",
+        "google": "Google",
+        "googleSatellite": "Google satellite",
         "truck": "Truck",
         "satellite": "Satellite",
-        "terrain": "Terrain",
-        "night": "Dark",
         "osm": "OSM"
       },
       "signs": "Restriction signs",
