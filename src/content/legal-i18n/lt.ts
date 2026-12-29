@@ -5,7 +5,7 @@ const UPDATED = "Paskutinį kartą atnaujinta: 2026 m. lapkričio 27 d.";
 const lt: LegalSet = {
   privacy: {
     title: "Privatumo politika",
-    updated: UPDATED,
+    updated: "Paskutinį kartą atnaujinta: 2026 m. gruodžio 29 d.",
     intro: [
       "Ši politika paaiškina, kokius asmens duomenis tvarko IS Fleet — transporto parko valdymo sistema, kurią sudaro žiniatinklio programa ir mobiliosios programėlės IS Driver bei IS Manager.",
       "IS Fleet — tai įrankis verslui. Paskyras savo darbuotojams sukuria transporto įmonė; vairuotojai negali užsiregistruoti patys.",
@@ -61,6 +61,10 @@ const lt: LegalSet = {
           "Expo, Google FCM ir Apple APNs — tiesioginių (push) pranešimų pristatymas.",
           "Sentry — techninės programos klaidų ataskaitos: dėklo pėdsakai ir užklausos adresas. Žinučių turinys, slapukai ir autorizacijos antraštės neperduodami.",
           "Anthropic (Claude, JAV) — vežimo užsakymų atpažinimas dirbtiniu intelektu. Veikia tik tada, kai įmonė įjungė šią funkciją, o vadybininkas pats įkelia užsakymo failą ar tekstą: jo turinys siunčiamas, kad būtų užpildytas reiso juodraštis, kurį vadybininkas patikrina. Anthropic nenaudoja šių duomenų modeliams mokyti; perdavimas už ES ribų grindžiamas ES standartinėmis sutarčių sąlygomis.",
+          "Google Maps — žemėlapis, palydovinės nuotraukos ir eismo spūstys žiniatinklio programos planuoklėje. Kai vadybininkas atidaro tokį žemėlapį, jo naršyklė tiesiogiai kreipiasi į Google ir perduoda IP adresą, techninius naršyklės duomenis bei peržiūrimą žemėlapio dalį. Vardų, reisų ir maršrutų Google nesiunčiame. Google šiuos duomenis tvarko pagal savo politiką: policies.google.com/privacy.",
+          "TomTom (Nyderlandai) — maršrutai vilkikams ir adresų paieška. Mūsų serveris siunčia maršruto taškų koordinates, transporto priemonės matmenis ir svorį arba vadybininko ieškomo adreso tekstą — be naudotojų vardų ir IP adresų.",
+          "HERE (Nyderlandai) — sunkvežimiams skirto žemėlapio vaizdai. Juos užklausia mūsų serveris, todėl HERE gauna tik žemėlapio dalies numerį, be duomenų apie naudotoją.",
+          "OpenFreeMap — nemokamas žemėlapis, pagrįstas OpenStreetMap duomenimis, žiniatinklio programoje ir IS Manager. Naršyklė arba programėlė jį įkelia tiesiogiai, todėl paslauga mato IP adresą ir žemėlapio dalį.",
         ],
       },
       {

@@ -5,7 +5,7 @@ const UPDATED = "Ostatnia aktualizacja: 27 listopada 2026";
 const pl: LegalSet = {
   privacy: {
     title: "Polityka prywatności",
-    updated: UPDATED,
+    updated: "Ostatnia aktualizacja: 29 grudnia 2026",
     intro: [
       "Niniejsza polityka wyjaśnia, jakie dane osobowe przetwarza IS Fleet — system zarządzania flotą, na który składają się aplikacja internetowa oraz aplikacje mobilne IS Driver i IS Manager.",
       "IS Fleet to narzędzie dla firm. Konta zakłada firma transportowa dla swoich pracowników; kierowcy nie mogą rejestrować się samodzielnie.",
@@ -61,6 +61,10 @@ const pl: LegalSet = {
           "Expo, Google FCM i Apple APNs — dostarczanie powiadomień push.",
           "Sentry — techniczne raporty błędów aplikacji: ślady stosu i adres zapytania. Treść wiadomości, pliki cookie i nagłówki autoryzacji nie są przekazywane.",
           "Anthropic (Claude, USA) — odczytywanie zleceń transportowych przez AI. Działa tylko wtedy, gdy firma włączyła tę funkcję, a menedżer sam przesyła plik lub tekst zlecenia: jego treść jest wysyłana, aby wypełnić szkic trasy, który menedżer sprawdza. Anthropic nie wykorzystuje tych danych do trenowania modeli; przekazanie poza UE odbywa się na podstawie standardowych klauzul umownych UE.",
+          "Google Maps — mapa, zdjęcia satelitarne i natężenie ruchu w planerze aplikacji webowej. Gdy menedżer otwiera taką mapę, jego przeglądarka łączy się bezpośrednio z Google i przekazuje adres IP, dane techniczne przeglądarki oraz oglądany fragment mapy. Nie wysyłamy do Google imion i nazwisk, zleceń ani tras. Google przetwarza te dane według własnej polityki: policies.google.com/privacy.",
+          "TomTom (Holandia) — trasy dla ciężarówek i wyszukiwanie adresów. Nasz serwer wysyła współrzędne punktów trasy, wymiary i masę pojazdu lub tekst adresu, którego szuka menedżer — bez imion i nazwisk oraz adresów IP użytkowników.",
+          "HERE (Holandia) — obrazy mapy dla ciężarówek. Pobiera je nasz serwer, więc HERE otrzymuje tylko numer fragmentu mapy, bez danych o użytkowniku.",
+          "OpenFreeMap — bezpłatna mapa oparta na danych OpenStreetMap w aplikacji webowej i IS Manager. Przeglądarka lub aplikacja pobiera ją bezpośrednio, dlatego usługa widzi adres IP i fragment mapy.",
         ],
       },
       {

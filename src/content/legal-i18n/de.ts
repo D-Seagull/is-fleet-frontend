@@ -5,7 +5,7 @@ const UPDATED = "Zuletzt aktualisiert: 27. November 2026";
 const de: LegalSet = {
   privacy: {
     title: "Datenschutzerklärung",
-    updated: UPDATED,
+    updated: "Zuletzt aktualisiert: 29. Dezember 2026",
     intro: [
       "Diese Erklärung beschreibt, welche personenbezogenen Daten IS Fleet verarbeitet — ein Flottenmanagementsystem, bestehend aus einer Webanwendung und den mobilen Apps IS Driver und IS Manager.",
       "IS Fleet ist ein Werkzeug für Unternehmen. Konten werden von einem Transportunternehmen für seine eigenen Mitarbeiter angelegt; Fahrer können sich nicht selbst registrieren.",
@@ -61,6 +61,10 @@ const de: LegalSet = {
           "Expo, Google FCM und Apple APNs — Zustellung von Push-Benachrichtigungen.",
           "Sentry — technische Fehlerberichte der App: Stacktraces und Anfragepfad. Nachrichteninhalte, Cookies und Autorisierungs-Header werden nicht übermittelt.",
           "Anthropic (Claude, USA) — KI-gestütztes Auslesen von Transportaufträgen. Nur aktiv, wenn das Unternehmen die Funktion eingeschaltet hat und ein Manager selbst eine Auftragsdatei oder einen Auftragstext hochlädt: Der Inhalt wird gesendet, um einen Fahrtentwurf auszufüllen, den der Manager prüft. Anthropic verwendet diese Daten nicht zum Training seiner Modelle; die Übermittlung außerhalb der EU erfolgt auf Grundlage der EU-Standardvertragsklauseln.",
+          "Google Maps — Karte, Satellitenbilder und Verkehrslage im Planer der Webanwendung. Öffnet ein Manager diese Karte, verbindet sich sein Browser direkt mit Google und übermittelt die IP-Adresse, technische Browserdaten und den angezeigten Kartenausschnitt. Namen, Fahrten und Routen senden wir nicht an Google. Google verarbeitet diese Daten nach eigenen Richtlinien: policies.google.com/privacy.",
+          "TomTom (Niederlande) — Lkw-Routen und Adresssuche. Unser Server sendet die Koordinaten der Routenpunkte, Maße und Gewicht des Lkw oder den Text der gesuchten Adresse — ohne Namen und IP-Adressen der Nutzer.",
+          "HERE (Niederlande) — Bilder der Lkw-Karte. Sie werden von unserem Server abgerufen, daher erhält HERE nur die Nummer des Kartenausschnitts und keine Daten über den Nutzer.",
+          "OpenFreeMap — kostenlose Karte auf Basis von OpenStreetMap-Daten in der Webanwendung und in IS Manager. Browser oder App laden sie direkt, daher sieht der Dienst die IP-Adresse und den Kartenausschnitt.",
         ],
       },
       {

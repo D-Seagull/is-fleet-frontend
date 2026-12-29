@@ -74,7 +74,7 @@ const UPDATED_EN = "Last updated: 27 November 2026";
 export const PRIVACY: Record<LegalLocale, LegalDoc> = {
   uk: {
     title: "Політика конфіденційності",
-    updated: UPDATED_UK,
+    updated: "Востаннє оновлено: 29 грудня 2026",
     intro: [
       "Ця політика пояснює, які персональні дані обробляє IS Fleet — система керування автопарком, що складається з вебзастосунку та мобільних застосунків IS Driver і IS Manager.",
       "IS Fleet — це інструмент для бізнесу. Акаунти створює транспортна компанія для своїх працівників; самостійна реєстрація водіїв не передбачена.",
@@ -130,6 +130,10 @@ export const PRIVACY: Record<LegalLocale, LegalDoc> = {
           "Expo, Google FCM та Apple APNs — доставка push-сповіщень.",
           "Sentry — технічні звіти про помилки застосунку: стектрейси та адреса запиту. Вміст повідомлень, куки й заголовки авторизації не передаються.",
           "Anthropic (Claude, США) — розпізнавання замовлень на перевезення за допомогою ШІ. Працює лише тоді, коли компанія ввімкнула цю функцію, а менеджер сам завантажив файл чи текст замовлення: його вміст надсилається, щоб заповнити чернетку рейсу, яку менеджер перевіряє. Anthropic не використовує ці дані для навчання моделей; передача за межі ЄС — на підставі стандартних договірних положень ЄС.",
+          "Google Maps — карта, супутникові знімки й затори у планувальнику вебзастосунку. Коли менеджер відкриває таку карту, його браузер звертається до Google напряму й передає IP-адресу, технічні дані браузера та ділянку карти, яку він переглядає. Імена, рейси й маршрути ми до Google не надсилаємо. Google обробляє ці дані за власною політикою: policies.google.com/privacy.",
+          "TomTom (Нідерланди) — маршрути для вантажівок і пошук адрес. Наш сервер надсилає координати точок маршруту, розміри й вагу вантажівки або текст адреси, яку шукає менеджер, — без імен та IP-адрес користувачів.",
+          "HERE (Нідерланди) — зображення вантажної карти. Їх запитує наш сервер, тож HERE отримує лише номер ділянки карти, без даних про користувача.",
+          "OpenFreeMap — безкоштовна карта на даних OpenStreetMap у вебзастосунку та IS Manager. Браузер або застосунок завантажує її напряму, тому сервіс бачить IP-адресу й ділянку карти.",
         ],
       },
       {
@@ -170,7 +174,7 @@ export const PRIVACY: Record<LegalLocale, LegalDoc> = {
   },
   en: {
     title: "Privacy Policy",
-    updated: UPDATED_EN,
+    updated: "Last updated: 29 December 2026",
     intro: [
       "This policy explains what personal data IS Fleet processes. IS Fleet is a fleet-management system consisting of a web application and two mobile applications, IS Driver and IS Manager.",
       "IS Fleet is a business tool. Accounts are created by a transport company for its own staff; drivers cannot sign themselves up.",
@@ -226,6 +230,10 @@ export const PRIVACY: Record<LegalLocale, LegalDoc> = {
           "Expo, Google FCM and Apple APNs — push-notification delivery.",
           "Sentry — technical error reports: stack traces and the request path. Message content, cookies and authorisation headers are not sent.",
           "Anthropic (Claude, USA) — AI reading of transport orders. It runs only when the company has switched this feature on and a manager uploads an order file or text: its content is sent to fill in a draft trip, which the manager checks. Anthropic does not use this data to train its models; the transfer outside the EU relies on the EU Standard Contractual Clauses.",
+          "Google Maps — the map, satellite images and traffic in the web application's planner. When a manager opens such a map, their browser contacts Google directly and transmits the IP address, technical browser data and the part of the map being viewed. We do not send names, trips or routes to Google. Google processes this data under its own policy: policies.google.com/privacy.",
+          "TomTom (Netherlands) — truck routes and address search. Our server sends the coordinates of the route points, the truck's dimensions and weight, or the text of the address a manager looks up — without users' names or IP addresses.",
+          "HERE (Netherlands) — images of the truck map. Our server requests them, so HERE receives only the number of the map section and no data about the user.",
+          "OpenFreeMap — a free map based on OpenStreetMap data, in the web application and IS Manager. The browser or the app loads it directly, so the service sees the IP address and the map section.",
         ],
       },
       {
