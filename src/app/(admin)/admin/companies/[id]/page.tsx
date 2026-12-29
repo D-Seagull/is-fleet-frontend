@@ -58,6 +58,7 @@ import { UsageCard } from "../_components/usage-card";
 import { TrucksCard } from "../_components/trucks-card";
 import { CollapsibleListCard } from "../_components/collapsible-list-card";
 import { DangerZoneCard } from "../_components/danger-zone-card";
+import { UserDeleteButton } from "../_components/user-delete-button";
 import { AdminId } from "@/components/admin-id";
 import type { AdminCompanyUser } from "@/hooks/use-admin-company";
 
@@ -509,6 +510,7 @@ function UsersCard({
                 <TableHead>{t("colId")}</TableHead>
                 <TableHead>{t("colRole")}</TableHead>
                 <TableHead>{t("colContact")}</TableHead>
+                <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -536,6 +538,9 @@ function UsersCard({
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {u.email ?? u.phone ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {u.role !== "ADMIN" && <UserDeleteButton userId={u.id} />}
                   </TableCell>
                 </TableRow>
               ))}

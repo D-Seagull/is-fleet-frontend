@@ -1495,6 +1495,33 @@
           "documents": "Dokumentų",
           "files": "Failų saugykloje"
         }
+      },
+      "userDelete": {
+        "button": "Ištrinti visam laikui",
+        "dialogTitle": "Ištrinti „{name}“ visam laikui?",
+        "dialogBody": "Dings žmogus ir viskas, kas su juo susiję: jo reisai visi, jo sukurtos grupės, žinutės, dokumentai, failai, įvertinimai ir prieigos raktai. Atšaukti negalima. Serveris pirmiausia atlieka bandomąjį ištrynimą ir jį atšaukia.",
+        "checking": "Tikrinu, kas bus ištrinta…",
+        "willDelete": "Bus ištrinta:",
+        "wholeWarning": "Reisai, kuriuose jis vairuotojas ar vadybininkas, ir jo sukurtos grupės dings visi — kartu su kitų žmonių žinutėmis juose.",
+        "confirmPrompt": "Norėdami patvirtinti, įveskite vardą: <b>{name}</b>",
+        "confirm": "Ištrinti visam laikui",
+        "deleted": "„{name}“ ištrinta",
+        "filesFailed": "{n} failų nepavyko pašalinti iš saugyklos — jie liko",
+        "error": "Nepavyko ištrinti",
+        "dryRunFailed": "Bandomasis ištrynimas nepavyko — tikras irgi nepavyktų:",
+        "gate": {
+          "self": "Tai jūsų paskyra",
+          "systemUser": "Tai sisteminė „IS Fleet“ paskyra",
+          "admin": "Tai platformos administratoriaus paskyra"
+        },
+        "count": {
+          "trips": "Reisų",
+          "groups": "Grupių",
+          "messages": "Žinučių",
+          "documents": "Dokumentų",
+          "alarms": "Aliarmų",
+          "files": "Failų saugykloje"
+        }
       }
     },
     "support": {

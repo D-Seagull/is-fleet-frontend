@@ -144,3 +144,59 @@ export function useHardDeleteCompany() {
     },
   });
 }
+
+// ─── Hard delete of one person (test accounts) ──────────────────────────────
+
+export type UserPurgeGate = "self" | "systemUser" | "admin";
+
+export interface UserDeletePreview {
+  user: {
+    id: string;
+    name: string;
+    role: Role;
+    company: { id: string; name: string } | null;
+  };
+  gates: UserPurgeGate[];
+  /** Rows per table from the server dry run. */
+  counts: Record<string, number>;
+  files: number;
+  dryRunError: string | null;
+  canDelete: boolean;
+}
+
+/** Server dry run of the delete — fetch only while the dialog is open. */
+export function useUserDeletePreview(id: string | undefined, enabled: boolean) {
+  return useQuery<UserDeletePreview>({
+    queryKey: ["admin", "user-delete-preview", id],
+    queryFn: async () =>
+      (await api.get(`/admin/users/${id}/delete-preview`)).data,
+    enabled: !!id && enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function useHardDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, confirmName }: { id: string; confirmName: string }) =>
+      (
+        await api.post<{
+          deleted: true;
+          counts: Record<string, number>;
+          files: number;
+          filesFailed: number;
+        }>(`/admin/users/${id}/hard-delete`, { confirmName })
+      ).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["companies"] });
+      // The company stays — refresh its detail, usage, trucks and admin stats,
+      // but not the gone person's preview (it would refetch into a 404).
+      qc.invalidateQueries({
+        queryKey: ["admin"],
+        predicate: (q) => q.queryKey[1] !== "user-delete-preview",
+      });
+    },
+  });
+}
