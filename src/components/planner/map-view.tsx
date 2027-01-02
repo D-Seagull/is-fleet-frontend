@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { AddressSearch } from "@/components/planner/address-search";
 import { RouteMark } from "@/components/planner/calendar-parts";
+import { MapTruckMenu } from "@/components/planner/map-truck-menu";
 import { NEW_VIA, ParkingMapBody, RouteLimits, RouteStatus } from "@/components/planner/parking-map-body";
 import { TruckPositionBar } from "@/components/planner/truck-position-bar";
 import { mapNoteKeys, useMapNotes } from "@/hooks/use-map-notes";
@@ -62,19 +63,71 @@ const selectClass = "h-9 w-full min-w-0 rounded-md border bg-background px-2 tex
 
 /** "Карта" of the planner: a truck's trip on the whole screen, or any route. */
 export function MapView({
+  loading,
   trucks,
   canPlan,
   onPlan,
+  ...menu
 }: {
+  /** The trucks are on their way. */
+  loading: boolean;
   trucks: BoardTruck[];
   canPlan: (truck: BoardTruck) => boolean;
   /** Open the truck's day plan with these parkings in it. */
   onPlan: (truck: BoardTruck, parkings: ParkingDraft[]) => void;
-}) {
-  const t = useTranslations("planner.map");
+} & Pick<React.ComponentProps<typeof MapTruckMenu>, "scopes" | "scope" | "onScope" | "meId">) {
   const [picked, setPicked] = useState<string | null>(() => localStorage.getItem(TRUCK_KEY));
   const truck =
     picked === NO_TRUCK ? null : (trucks.find((x) => x.id === picked) ?? trucks.find((x) => x.trip) ?? trucks[0] ?? null);
+  // Here, not in the route's screen: another truck keeps the whole window.
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!expanded) return;
+    // An open menu or dialog takes its own Escape first.
+    const back = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setExpanded(false);
+    };
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [expanded]);
+
+  return (
+    <div
+      className={cn(
+        "@container flex min-h-0 flex-col overflow-hidden",
+        // Under the menus and dialogs, over everything else.
+        expanded ? "fixed inset-0 z-40" : "relative flex-1",
+      )}
+    >
+      <MapTruckMenu
+        {...menu}
+        trucks={trucks}
+        truck={truck}
+        onPick={(id) => {
+          setPicked(id ?? NO_TRUCK);
+          localStorage.setItem(TRUCK_KEY, id ?? NO_TRUCK);
+        }}
+      />
+      {loading ? (
+        <MapWaiting />
+      ) : (
+        <TruckRoute
+          truck={truck}
+          expanded={expanded}
+          onExpand={setExpanded}
+          onPlan={truck && canPlan(truck) ? (parkings) => onPlan(truck, parkings) : undefined}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What the map of one truck needs, asked for before it is drawn. */
+function TruckRoute({
+  truck,
+  ...screen
+}: { truck: BoardTruck | null } & Pick<React.ComponentProps<typeof RouteScreen>, "expanded" | "onExpand" | "onPlan">) {
+  const t = useTranslations("planner.map");
   const { data: trips = [], isLoading } = useTripsByTruck(truck?.id ?? "");
   // The trip on the way first, then those waiting, oldest first.
   const open = openTrips(trips, truck?.trip?.id);
@@ -84,44 +137,31 @@ export function MapView({
   const tripsLoading = !!truck && isLoading;
   const notes = useMapNotes({ ...mapNoteKeys(truck?.id ?? null, stops), enabled: !tripsLoading });
 
-  const truckPicker = (
+  const heading = truck && (
     <div className="flex flex-col gap-1.5">
-      <select
-        aria-label={t("truck")}
-        className={selectClass}
-        value={truck?.id ?? NO_TRUCK}
-        onChange={(e) => {
-          setPicked(e.target.value);
-          localStorage.setItem(TRUCK_KEY, e.target.value);
-        }}
-      >
-        <option value={NO_TRUCK}>{t("noTruck")}</option>
-        {trucks.map((x) => (
-          <option key={x.id} value={x.id}>
-            {[x.plate, x.driver && fullName(x.driver)].filter(Boolean).join(" · ")}
-          </option>
-        ))}
-      </select>
-      {truck &&
-        (open.length > 1 ? (
-          <select
-            className={selectClass}
-            aria-label={t("trip")}
-            value={current.id}
-            onChange={(e) => {
-              setTripId(e.target.value);
-              localStorage.setItem(TRIP_KEY, e.target.value);
-            }}
-          >
-            {open.map((x) => (
-              <option key={x.id} value={x.id}>
-                {[x.title, x.orderNumber].filter(Boolean).join(" · ")}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <p className="truncate text-xs text-muted-foreground">{current ? current.title : t("noTrip")}</p>
-        ))}
+      <div>
+        <p className="truncate font-medium">{truck.plate}</p>
+        {truck.driver && <p className="truncate text-sm text-muted-foreground">{fullName(truck.driver)}</p>}
+      </div>
+      {open.length > 1 ? (
+        <select
+          className={selectClass}
+          aria-label={t("trip")}
+          value={current.id}
+          onChange={(e) => {
+            setTripId(e.target.value);
+            localStorage.setItem(TRIP_KEY, e.target.value);
+          }}
+        >
+          {open.map((x) => (
+            <option key={x.id} value={x.id}>
+              {[x.title, x.orderNumber].filter(Boolean).join(" · ")}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <p className="truncate text-xs text-muted-foreground">{current ? current.title : t("noTrip")}</p>
+      )}
     </div>
   );
 
@@ -136,8 +176,8 @@ export function MapView({
       loaded={current?.id === truck?.trip?.id && !!truck?.trip?.loaded}
       stops={stops}
       previous={previous}
-      truckPicker={truckPicker}
-      onPlan={truck && canPlan(truck) ? (parkings) => onPlan(truck, parkings) : undefined}
+      heading={heading}
+      {...screen}
     />
   );
 }
@@ -403,15 +443,19 @@ function RouteScreen({
   loaded,
   stops,
   previous,
-  truckPicker,
+  heading,
   onPlan,
+  expanded,
+  onExpand,
 }: {
   truckId: string | null;
   loaded: boolean;
   stops: TripStop[];
   previous: TripStop | null;
-  truckPicker: React.ReactNode;
+  heading: React.ReactNode;
   onPlan?: (parkings: ParkingDraft[]) => void;
+  expanded: boolean;
+  onExpand: (expanded: boolean) => void;
 }) {
   const t = useTranslations("planner.map");
   const tMap = useTranslations("planner.parkingMap");
@@ -441,7 +485,7 @@ function RouteScreen({
   const panel = (
     <>
       <div className="flex flex-col gap-3 p-4">
-        {truckPicker}
+        {heading}
             <RoutePoints
               trip={trip}
               stops={previous ? [previous, ...stops] : stops}
@@ -551,7 +595,9 @@ function RouteScreen({
       }}
       onClear={() => setPicked([])}
       panel={panel}
-      expandable
+      expanded={expanded}
+      onExpand={onExpand}
+      truckMenu
     />
   );
 }

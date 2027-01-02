@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import { RouteMark, type MapMark } from "@/components/planner/calendar-parts";
 import {
   applyLook,
-  leaveMap,
   lineOf,
   points,
   setData,
@@ -134,15 +133,10 @@ export default function ParkingMap({
 
   useEffect(() => {
     if (!box.current) return;
-    const k = takeMap(box.current, handlers);
-    let here = true;
-    void k.ready.then(() => {
-      if (here) setKept(k);
-    });
+    const giveBack = takeMap(box.current, setKept, handlers);
     return () => {
-      here = false;
       setKept(null);
-      leaveMap(k);
+      giveBack();
     };
   }, []);
 
@@ -177,8 +171,11 @@ export default function ParkingMap({
     if (kept) applyLook(kept, look, ticket);
   }, [kept, look, ticket]);
 
+  const flown = useRef<typeof focus>(null);
   useEffect(() => {
-    if (!map || !focus) return;
+    // Not again when another screen gives the map back.
+    if (!map || !focus || flown.current === focus) return;
+    flown.current = focus;
     const to = { center: [focus.at[1], focus.at[0]] as [number, number], zoom: focus.zoom ?? 17 };
     // Far away at once: nobody pays or waits for the pictures in between.
     if (map.getBounds().contains(to.center) && Math.abs(map.getZoom() - to.zoom) < 4) map.easeTo({ ...to, duration: 600 });

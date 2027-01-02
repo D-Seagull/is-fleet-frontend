@@ -162,8 +162,6 @@ export interface KeptMap {
   /** Layers of the free map, once it was needed. */
   free: string[] | null;
   freeLoading: boolean;
-  gone: boolean;
-  destroy: () => void;
 }
 
 const show = (m: MapLibreMap, id: string, on: boolean) => {
@@ -176,7 +174,6 @@ async function loadFree(k: KeptMap) {
   k.freeLoading = true;
   try {
     const style = (await (await fetch(STYLE_URL)).json()) as StyleSpecification;
-    if (k.gone) return;
     const m = k.map;
     if (style.glyphs) m.setGlyphs(style.glyphs);
     if (typeof style.sprite === "string") m.setSprite(style.sprite);
@@ -340,7 +337,7 @@ function addLayers(m: MapLibreMap) {
   });
 }
 
-/** Clicks, the menu, pulling the route. Returns what takes them off the window. */
+/** Clicks, the menu, pulling the route. */
 function listen(k: KeptMap) {
   const m = k.map;
   /** null = nobody listens while the map waits for its next use. */
@@ -444,7 +441,6 @@ function listen(k: KeptMap) {
     on()?.onPullRoute(grab, [at.lat, at.lng]);
   };
   window.addEventListener("mouseup", drop);
-  return () => window.removeEventListener("mouseup", drop);
 }
 
 function createMap(parent: HTMLElement): KeptMap {
@@ -490,8 +486,6 @@ function createMap(parent: HTMLElement): KeptMap {
     fails: 0,
     free: null,
     freeLoading: false,
-    gone: false,
-    destroy: () => undefined,
   };
   const isHere = (e: object) => "sourceId" in e && e.sourceId === HERE_BASE;
   map.on("sourcedata", (e) => {
@@ -510,48 +504,79 @@ function createMap(parent: HTMLElement): KeptMap {
       // Only for next time.
     }
   });
-  const unlisten = listen(k);
-  k.destroy = () => {
-    k.gone = true;
-    unlisten();
-    k.google?.destroy();
-    map.remove();
-  };
+  listen(k);
   return k;
 }
 
-/** A map nobody shows now is kept for a while: building one takes seconds. */
-const KEEP_MS = 5 * 60_000;
-let spare: { kept: KeptMap; timer: ReturnType<typeof setTimeout> } | null = null;
-
-/** Puts the map into `parent`: the one that waits, or a new one. */
-export function takeMap(parent: HTMLElement, on: KeptMap["on"] = null): KeptMap {
-  if (!spare) return Object.assign(createMap(parent), { on });
-  const { kept, timer } = spare;
-  clearTimeout(timer);
-  spare = null;
-  parent.append(kept.box);
-  kept.map.resize();
-  kept.on = on;
-  // Perhaps it is back.
-  kept.hereDown = false;
-  kept.fails = 0;
-  return kept;
+/** A screen that shows the map. */
+interface Holder {
+  parent: HTMLElement;
+  on: KeptMap["on"];
+  /** The map is here and ready; null = another screen took it. */
+  tell: (k: KeptMap | null) => void;
+  /** Where this screen looked when the map was taken from it. */
+  camera: { center: maplibregl.LngLat; zoom: number } | null;
 }
 
-export function leaveMap(k: KeptMap) {
-  k.on = null;
-  k.box.remove();
-  // A moment later: React's other effects may still hold this map.
-  if (spare) return void setTimeout(k.destroy);
+/**
+ * The only map, alive as long as the page is: Google counts each new one.
+ * The last screen to ask has it, and gives it back to the one before.
+ */
+let one: KeptMap | null = null;
+const holders: Holder[] = [];
+
+/** An old route would mislead: each screen brings its own. */
+const wipe = (k: KeptMap) => {
+  for (const id of ["route", "places", "ruler"]) setData(k.map, id, lineOf([]));
+};
+
+function giveTo(h: Holder) {
+  if (one) {
+    h.parent.append(one.box);
+    one.map.resize();
+  } else one = createMap(h.parent);
+  const k = one;
+  k.on = h.on;
+  // Perhaps it is back.
+  k.hereDown = false;
+  k.fails = 0;
+  if (k.googleDown && !k.google?.made()) {
+    // It never loaded, so a new try is no second map.
+    k.google?.destroy();
+    k.google = null;
+    k.googleDown = false;
+  }
+  if (h.camera) k.map.jumpTo(h.camera);
   void k.ready.then(() => {
-    // The next one to take it brings its own; an old route would mislead.
-    if (k.on || k.gone) return;
-    for (const id of ["route", "places", "ruler"]) setData(k.map, id, lineOf([]));
+    if (holders.at(-1) === h) h.tell(k);
   });
-  const timer = setTimeout(() => {
-    spare = null;
-    k.destroy();
-  }, KEEP_MS);
-  spare = { kept: k, timer };
+}
+
+/** Puts the map into `parent`. Returns what gives it back. */
+export function takeMap(parent: HTMLElement, tell: Holder["tell"], on: KeptMap["on"] = null): () => void {
+  const h: Holder = { parent, on, tell, camera: null };
+  const before = holders.at(-1);
+  if (before && one) {
+    one.map.stop();
+    before.camera = { center: one.map.getCenter(), zoom: one.map.getZoom() };
+    before.tell(null);
+    const k = one;
+    void k.ready.then(() => wipe(k));
+  }
+  holders.push(h);
+  giveTo(h);
+  return () => {
+    const had = holders.at(-1) === h;
+    holders.splice(holders.indexOf(h), 1);
+    if (!had || !one) return;
+    const k = one;
+    k.map.stop();
+    void k.ready.then(() => wipe(k));
+    const next = holders.at(-1);
+    if (next) return giveTo(next);
+    k.on = null;
+    k.box.remove();
+    // Nobody looks: no jams to keep fresh.
+    k.google?.show(null);
+  };
 }

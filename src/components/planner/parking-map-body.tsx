@@ -348,8 +348,11 @@ export interface ParkingMapBodyProps {
   panel: React.ReactNode;
   /** Start with the list of parkings open. */
   listOpen?: boolean;
-  /** Offer the whole window for the map. */
-  expandable?: boolean;
+  /** Set = the map can take the whole window; the screen around it does that. */
+  expanded?: boolean;
+  onExpand?: (expanded: boolean) => void;
+  /** The list of trucks stands in the top right corner. */
+  truckMenu?: boolean;
 }
 
 /** A card over the map. */
@@ -402,7 +405,9 @@ export function ParkingMapBody({
   onClear,
   panel,
   listOpen = false,
-  expandable = false,
+  expanded = false,
+  onExpand,
+  truckMenu = false,
 }: ParkingMapBodyProps) {
   const t = useTranslations("planner.parkingMap");
   const tPlan = useTranslations("planner.dayPlan");
@@ -507,16 +512,6 @@ export function ParkingMapBody({
   const [focus, setFocus] = useState<{ at: LatLng; zoom?: number } | null>(null);
   /** What the address search over the map found. */
   const [foundPlace, setFoundPlace] = useState<FoundPlace | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    if (!expanded) return;
-    // An open menu or dialog takes its own Escape first.
-    const back = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) setExpanded(false);
-    };
-    window.addEventListener("keydown", back);
-    return () => window.removeEventListener("keydown", back);
-  }, [expanded]);
 
   const km = chosenKm ?? (route ? ROAD_KM : STRAIGHT_KM);
 
@@ -606,13 +601,7 @@ export function ParkingMapBody({
     : "";
 
   return (
-    <div
-      className={cn(
-        "@container min-h-0 overflow-hidden bg-muted",
-        // Under the menus and dialogs, over everything else.
-        expanded ? "fixed inset-0 z-40" : "relative flex-1",
-      )}
-    >
+    <div className="@container relative min-h-0 flex-1 overflow-hidden bg-muted">
       <div
         className={cn(
           "absolute inset-0 [&_.maplibregl-ctrl-bottom-right]:transition-[right] [&_.maplibregl-ctrl-bottom-right]:duration-300",
@@ -721,7 +710,13 @@ export function ParkingMapBody({
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col items-start gap-2">
-          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5 *:shadow-md">
+          <div
+            className={cn(
+              "flex max-w-full shrink-0 flex-wrap items-center gap-1.5 *:shadow-md",
+              // Beside the list of parkings there is no menu above the bar.
+              truckMenu && !showList && "@4xl:pr-49",
+            )}
+          >
             {(source.here || HAS_GOOGLE) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -889,13 +884,13 @@ export function ParkingMapBody({
                 </div>
               </PopoverContent>
             </Popover>
-            {expandable && (
+            {onExpand && (
               <button
                 type="button"
                 className={cn(tool, "w-9")}
                 aria-label={t(expanded ? "shrink" : "expand")}
                 title={t(expanded ? "shrink" : "expand")}
-                onClick={() => setExpanded(!expanded)}
+                onClick={() => onExpand(!expanded)}
               >
                 {expanded ? (
                   <Minimize2 className="h-4 w-4" aria-hidden="true" />
@@ -1167,6 +1162,7 @@ export function ParkingMapBody({
             className={cn(
               card,
               "flex max-h-[45%] min-h-0 flex-col overflow-hidden @2xl:-mb-6 @2xl:max-h-none @2xl:w-72 @5xl:w-80",
+              truckMenu && "@4xl:mt-11",
               "animate-in fade-in slide-in-from-right-6 duration-300 motion-reduce:animate-none",
             )}
           >

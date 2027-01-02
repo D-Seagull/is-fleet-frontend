@@ -67,6 +67,8 @@ function closeNotice(el: HTMLElement, tries = 40) {
 
 export interface GoogleUnder {
   show: (look: { satellite: boolean; traffic: boolean } | null) => void;
+  /** Google has counted a map. */
+  made: () => boolean;
   destroy: () => void;
 }
 
@@ -108,6 +110,7 @@ export function googleUnder(above: MapLibreMap, box: HTMLElement, onFail: () => 
   const apply = () => {
     above.setMaxZoom(look?.satellite ? MAX_ZOOM.satellite : MAX_ZOOM.map);
     el.style.visibility = look ? "visible" : "hidden";
+    if (!look) jams?.setMap(null);
     if (!map || !look) return;
     map.setMapTypeId(look.satellite ? "hybrid" : "roadmap");
     jams?.setMap(look.traffic ? map : null);
@@ -150,10 +153,14 @@ export function googleUnder(above: MapLibreMap, box: HTMLElement, onFail: () => 
       apply();
       if (look) void make();
     },
+    made: () => !!map,
     destroy() {
       gone = true;
       clearTimeout(resting);
       refused.delete(onFail);
+      above.off("move", follow);
+      above.off("resize", follow);
+      above.off("moveend", settle);
       el.remove();
     },
   };

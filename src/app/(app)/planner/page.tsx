@@ -33,7 +33,7 @@ import { ManagerPicker } from "@/components/planner/manager-picker";
 import { teamOf, trucksInPick, type PlannerPick } from "@/lib/planner-scope";
 import { ManagerStrip } from "@/components/planner/manager-strip";
 import { CalendarView } from "@/components/planner/calendar-view";
-import { MapView, MapWaiting, preloadMap } from "@/components/planner/map-view";
+import { MapView, preloadMap } from "@/components/planner/map-view";
 import type { ParkingDraft } from "@/lib/day-plan";
 import { enqueueMessage } from "@/lib/message-outbox";
 import { composeShiftMessage } from "@/lib/shift-trip";
@@ -163,6 +163,9 @@ export default function PlannerPage() {
     picked && (picked.scope !== "my" || hasOwn) ? picked : { scope: hasOwn ? "my" : "all", managerId: null };
   const { scope, managerId } = pick;
   const isLoading = boardLoading || (scope === "team" && managersLoading);
+  const scopes = (["my", "team", "all"] as const).filter((s) =>
+    s === "my" ? hasOwn : s === "team" ? me?.role === "TEAMLEAD" : true,
+  );
   const setScope = (s: PlannerPick["scope"]) => setPicked({ scope: s, managerId: null });
   const scopeTrucks = useMemo(
     () => (isLead ? trucksInPick(board?.trucks ?? [], { scope, managerId: null }, me?.id, team) : (board?.trucks ?? [])),
@@ -440,9 +443,7 @@ export default function PlannerPage() {
           // A lead's choices depend on having own trucks: hold still until known.
           className={cn("flex rounded-lg border bg-muted p-0.5", isLead && !board && "invisible")}
         >
-          {(["my", "team", "all"] as const)
-            .filter((s) => (s === "my" ? hasOwn : s === "team" ? me?.role === "TEAMLEAD" : true))
-            .map((s) => (
+          {scopes.map((s) => (
               <button
                 key={s}
                 type="button"
@@ -475,18 +476,21 @@ export default function PlannerPage() {
         />
       </div>
 
-      {isLoading && view === "map" ? (
-        <MapWaiting />
+      {view === "map" ? (
+        <MapView
+          loading={isLoading}
+          trucks={calendarTrucks}
+          scopes={scopes}
+          scope={scope}
+          onScope={setScope}
+          meId={me?.id}
+          canPlan={canPlan}
+          onPlan={(truck, parkings) => setPanel({ truckId: truck.id, tab: "plan", parkings })}
+        />
       ) : isLoading ? (
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
-      ) : view === "map" ? (
-        <MapView
-          trucks={calendarTrucks}
-          canPlan={canPlan}
-          onPlan={(truck, parkings) => setPanel({ truckId: truck.id, tab: "plan", parkings })}
-        />
       ) : trucks.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm text-muted-foreground">
           {t(managerId ? "team.emptyManager" : scope === "my" ? "emptyMy" : scope === "team" ? "team.empty" : "emptyAll")}
