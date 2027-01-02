@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import {
   SidebarProvider,
@@ -9,6 +10,7 @@ import {
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { truckHref } from "@/lib/truck-link";
+import { usePageVersion } from "@/lib/fresh-page";
 import { useQueryClient } from "@tanstack/react-query";
 import { BrandLogo } from "@/components/brand-logo";
 import { TruckSwappedNotice } from "@/components/truck-swapped-notice";
@@ -295,6 +297,7 @@ function HeaderLogo() {
 
 function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const tNav = useTranslations("nav");
+  const pageVersion = usePageVersion((s) => s.version);
   const user = useAuthStore((s) => s.user);
   const isManagerRole = user?.role === "MANAGER";
   const isTeamlead = user?.role === "TEAMLEAD";
@@ -387,7 +390,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          {children}
+          <Fragment key={pageVersion}>{children}</Fragment>
         </main>
       </SidebarInset>
       {/* Fires when one of the user's alarms is due (cron → socket). */}

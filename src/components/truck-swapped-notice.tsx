@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getSocket } from "@/lib/socket";
+import { useFreshPage } from "@/lib/fresh-page";
 import { shortenTripTitle } from "@/components/truck-detail-panel/utils";
 
 interface TruckSwapped {
@@ -27,11 +29,14 @@ interface TruckSwapped {
  * нічого не натискала, тож про зміну треба сказати прямо, а не лишати її
  * гадати, чому чат раптом виглядає інакше.
  *
- * Перехід навмисно повний (`location.assign`), а не клієнтський: права на чати
- * щойно змінились на сервері, і найнадійніше перечитати їх із чистої сторінки.
+ * Разом з переходом сторінка починається з нуля (useFreshPage): права на чати
+ * щойно змінились на сервері, і найнадійніше перечитати їх. Без повного
+ * перезавантаження: воно знищило б карту, а кожна нова карта Google платна.
  */
 export function TruckSwappedNotice() {
   const t = useTranslations("truckPanel.trips.reassign");
+  const router = useRouter();
+  const freshPage = useFreshPage();
   const [event, setEvent] = useState<TruckSwapped | null>(null);
 
   useEffect(() => {
@@ -67,9 +72,11 @@ export function TruckSwappedNotice() {
         </DialogHeader>
         <div className="flex justify-end">
           <Button
-            onClick={() =>
-              window.location.assign(`/trucks/${event.truckId}?tab=chat`)
-            }
+            onClick={() => {
+              setEvent(null);
+              router.push(`/trucks/${event.truckId}?tab=chat`);
+              freshPage();
+            }}
           >
             {t("swappedAction")}
           </Button>

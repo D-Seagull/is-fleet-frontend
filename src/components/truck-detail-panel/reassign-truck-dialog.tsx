@@ -25,6 +25,7 @@ import {
 import { StatusDot } from "@/components/status-dot";
 import { useTrucks } from "@/hooks/use-trucks";
 import { tripStage } from "@/lib/trip-stage";
+import { useFreshPage } from "@/lib/fresh-page";
 import {
   useAssignTruck,
   type TargetTruckBusy,
@@ -96,6 +97,7 @@ export function ReassignTruckDialog({
   const tStatus = useTranslations("common.tripStatus");
   const { data: trucks, isLoading } = useTrucks();
   const assignTruck = useAssignTruck();
+  const freshPage = useFreshPage();
 
   const [search, setSearch] = useState(initialTarget?.plate ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialTarget?.id ?? null);
@@ -104,8 +106,8 @@ export function ReassignTruckDialog({
   const [pickingThird, setPickingThird] = useState(false);
   const [thirdId, setThirdId] = useState<string | null>(null);
   // Успіх показуємо вікном, а не тостом: замін машини зачіпає права на чат
-  // одразу двох менеджерів, і найчесніший спосіб їх оновити — перезавантажити
-  // сторінку. Кнопка у вікні це й робить, без вигадок навколо кешу.
+  // одразу двох менеджерів, і найчесніший спосіб їх оновити — почати сторінку
+  // з нуля. Кнопка у вікні це й робить, без вигадок навколо кешу.
   const [donePlate, setDonePlate] = useState<string | null>(null);
 
   const candidates = useMemo(() => {
@@ -153,15 +155,16 @@ export function ReassignTruckDialog({
   }
 
   /**
-   * Закриття вікна успіху. Перезавантажуємо ту саму сторінку, нікуди не ведучи:
+   * Закриття вікна успіху. Починаємо ту саму сторінку з нуля, нікуди не ведучи:
    * перецеп міняє і склад рейсів на траку, і права на їхні чати, і скидання
    * кешів запитів це повністю не покриває — частина стану живе в самих
-   * компонентах чату. Чистий перезапуск сторінки дешевший і чесніший за спроби
-   * вгадати, що саме треба інвалідовувати.
+   * компонентах чату. Тому useFreshPage стирає кеш і створює компоненти
+   * заново. Не location.reload(): він знищив би карту, а кожна нова карта
+   * Google платна.
    */
   function finish() {
     close();
-    window.location.reload();
+    freshPage();
   }
 
   async function submit(
